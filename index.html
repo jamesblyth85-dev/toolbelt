@@ -62,7 +62,10 @@
   .chip { display:inline-block; border:1px solid #000; border-radius:6px; padding:0 5px; line-height:1.55; text-transform:uppercase; letter-spacing:.02em; font-size:10.5px; white-space:nowrap; }
   .tfoot { padding:0 12px 12px; }
   .open { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:8px 10px; background:#000; color:#fff; border:1.5px solid #000; border-radius:6px; text-decoration:none; font-family:var(--narrow); font-size:14.5px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; white-space:nowrap; }
-  .open:hover { background:#333; }
+  .open:hover, .tool:hover .open { background:#333; }
+  /* the whole panel opens the tool: the button's link is stretched over the panel */
+  .tool { position:relative; cursor:pointer; }
+  .open::after { content:""; position:absolute; inset:0; z-index:1; border-radius:6px; }
   .open:focus-visible { outline:3px solid #000; outline-offset:3px; }
   .open svg { width:16px; height:16px; flex:none; }
 

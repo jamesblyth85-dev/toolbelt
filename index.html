@@ -142,17 +142,17 @@
 
     <li class="tool">
       <div class="thead">
-        <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="12" fill="#a4532c"/><path d="M32 52 24 47.67 32 43.33 40 47.67z" fill="#f6ead2" fill-opacity=".75"/><path d="M24 47.67 16 43.33 24 39 32 43.33zM40 47.67 32 43.33 40 39 48 43.33z" fill="#f6ead2" fill-opacity=".35"/><g fill="none" stroke="#f6ead2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M24 9l-3 7.5M35 7l-3 7.5M46 9l-3 7.5"/><path d="M32 26 56 39 32 52 8 39z"/><path d="M16 34.67 40 47.67M24 30.33 48 43.33M16 43.33 40 30.33M24 47.67 48 34.67"/></g></svg>
+        <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width='64' height='64' rx='12' fill='#a4532c'/><g fill='#f6ead2'><rect x='17' y='17' width='7' height='7' rx='1.2'/><rect x='28.5' y='28.5' width='7' height='7' rx='1.2'/><rect x='40' y='40' width='7' height='7' rx='1.2'/></g><g fill='none' stroke='#f6ead2' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><rect x='14' y='14' width='36' height='36' rx='3.5'/><path d='M26 14v36M38 14v36M14 26h36M14 38h36'/></g></svg>
         <div>
           <h2 class="tname">Grid<span class="lt">dy</span></h2>
           <p class="tag">Rain on grid flood mapping</p>
         </div>
       </div>
       <div class="tbody">
-        <p>Rain on a DEM surface and watch the runoff fill low points and flow across the site in 2D and 3D, with captured flow taken through a pit and pipe network imported from Sandpit. Switch between storm events, or use a generic Brisbane storm, and map depth, velocity and depth &times; velocity at critical points in the storm.</p>
+        <p>Rain a storm onto a ground surface and watch the runoff fill the low points, spill and run across the site in 3D, with part of the flow taken underground through a pit and pipe network from Sandpit. Built-in Brisbane design storms, several events to toggle between, ARR flood hazard, and banded heat maps of depth, velocity or depth &times; velocity at the critical times.</p>
         <dl class="io">
-          <dt>In</dt><dd><span class="chip">DEM</span><span class="chip">Sandpit network</span><span class="chip">Rainfall</span></dd>
-          <dt>Out</dt><dd><span class="chip">Depth map</span><span class="chip">Velocity map</span><span class="chip">D&times;V map</span></dd>
+          <dt>In</dt><dd><span class="chip">DEM / TIN</span><span class="chip">Sandpit project</span><span class="chip">Rainfall</span></dd>
+          <dt>Out</dt><dd><span class="chip">Heat map sheet</span><span class="chip">Max depth .asc</span><span class="chip">CSV</span></dd>
         </dl>
       </div>
       <div class="tfoot"><a class="open" data-tool="griddy" href="https://jamesblyth85-dev.github.io/griddy/">Open Griddy <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>

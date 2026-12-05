@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PBG Civil Toolbelt</title>
-<meta name="description" content="PBG Civil Toolbelt: the Pitch Black Group civil engineering tools in one place. Groundwork, Sandpit, Mosh Pit and Crosscut, all running in your web browser.">
+<meta name="description" content="PBG Civil Toolbelt: the Pitch Black Group civil engineering tools in one place. Groundwork, Sandpit, Griddy, Mosh Pit and Crosscut, all running in your web browser.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2212%22 fill=%22%23000%22/%3E%3Cg fill=%22none%22 stroke=%22%23fff%22 stroke-width=%223.2%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M17.5 30V10.5%22/%3E%3Cpath d=%22M11 9.5h11.5l1.5 3.5%22/%3E%3Cpath d=%22M45.5 30 49 11.5l3.2-3.4 0.6 4.6L50 30%22/%3E%3Cpath d=%22M10 25V41.5a5.5 5.5 0 0 0 5.5 5.5h4a5.5 5.5 0 0 0 5.5-5.5V25%22/%3E%3Cpath d=%22M39 25V41.5a5.5 5.5 0 0 0 5.5 5.5h4a5.5 5.5 0 0 0 5.5-5.5V25%22/%3E%3Cpath d=%22M10 31.5h15M39 31.5h15%22/%3E%3Cpath d=%22M6 17.5h52v8H6z%22 fill=%22%23000%22/%3E%3Crect x=%2225%22 y=%2213.5%22 width=%2214%22 height=%2216%22 rx=%222.5%22 fill=%22%23000%22/%3E%3Cpath d=%22M32 18v7%22/%3E%3C/g%3E%3C/svg%3E">
 <!--
   PBG Civil Toolbelt
@@ -34,7 +34,8 @@
   .label { font-size:12.5px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--mute); margin:0 0 8px 2px; }
 
   /* tool cards */
-  .tools { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:0; padding:0; list-style:none; }
+  .tools { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin-bottom:22px !important; gap:16px; margin:0; padding:0; list-style:none; }
+  .tools.three { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .tool { background:#fff; border:1.5px solid #000; border-radius:6px; display:flex; flex-direction:column; transition:box-shadow .15s, transform .15s; }
   .tool:hover, .tool:focus-within { box-shadow:0 6px 20px rgba(0,0,0,.14); transform:translateY(-2px); }
   .thead { display:flex; align-items:center; gap:14px; padding:16px 18px 14px; border-bottom:1px solid #000; }
@@ -55,7 +56,7 @@
   .open svg { width:18px; height:18px; flex:none; }
 
   /* about strip */
-  .about { margin-top:16px; background:#fff; border:1px solid #000; border-radius:6px; padding:12px 18px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px 22px; font-size:14.5px; }
+  .about { margin-top:0; background:#fff; border:1px solid #000; border-radius:6px; padding:12px 18px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px 22px; font-size:14.5px; }
   .about div { display:flex; gap:10px; align-items:flex-start; }
   .about svg { width:22px; height:22px; flex:none; margin-top:1px; }
   .about b { text-transform:uppercase; letter-spacing:.04em; font-size:13px; display:block; }
@@ -64,7 +65,7 @@
   footer .disc { margin:0 auto 8px; max-width:900px; line-height:1.45; }
 
   @media (max-width:980px) {
-    .tools { grid-template-columns:1fr; }
+    .tools, .tools.three { grid-template-columns:1fr; }
     .about { grid-template-columns:1fr; }
   }
   @media (max-width:700px) {
@@ -101,9 +102,8 @@
 </header>
 
 <main>
-  <div class="label">Tools</div>
-  <ul class="tools">
-
+  <div class="label">Site investigation &amp; design</div>
+  <ul class="tools three">
     <li class="tool">
       <div class="thead">
         <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="12" fill="#a4532c"/><g fill="none" stroke="#f6ead2" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M47.5 19.5A19.5 19.5 0 1 0 51.5 32H32"/><path d="M42 24.5A12.5 12.5 0 1 0 44.5 32"/><path d="M37 28.6A5.6 5.6 0 1 0 37.6 32"/></g></svg>
@@ -142,6 +142,27 @@
 
     <li class="tool">
       <div class="thead">
+        <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="12" fill="#a4532c"/><path d="M32 52 24 47.67 32 43.33 40 47.67z" fill="#f6ead2" fill-opacity=".75"/><path d="M24 47.67 16 43.33 24 39 32 43.33zM40 47.67 32 43.33 40 39 48 43.33z" fill="#f6ead2" fill-opacity=".35"/><g fill="none" stroke="#f6ead2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M24 9l-3 7.5M35 7l-3 7.5M46 9l-3 7.5"/><path d="M32 26 56 39 32 52 8 39z"/><path d="M16 34.67 40 47.67M24 30.33 48 43.33M16 43.33 40 30.33M24 47.67 48 34.67"/></g></svg>
+        <div>
+          <h2 class="tname">Grid<span class="lt">dy</span></h2>
+          <p class="tag">Rain on grid flood mapping</p>
+        </div>
+      </div>
+      <div class="tbody">
+        <p>Rain on a DEM surface and watch the runoff fill low points and flow across the site in 2D and 3D, with captured flow taken through a pit and pipe network imported from Sandpit. Switch between storm events, or use a generic Brisbane storm, and map depth, velocity and depth &times; velocity at critical points in the storm.</p>
+        <dl class="io">
+          <dt>In</dt><dd><span class="chip">DEM</span><span class="chip">Sandpit network</span><span class="chip">Rainfall</span></dd>
+          <dt>Out</dt><dd><span class="chip">Depth map</span><span class="chip">Velocity map</span><span class="chip">D&times;V map</span></dd>
+        </dl>
+      </div>
+      <div class="tfoot"><a class="open" data-tool="griddy" href="https://jamesblyth85-dev.github.io/griddy/">Open Griddy <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+    </li>
+  </ul>
+
+  <div class="label">3D models &amp; sections</div>
+  <ul class="tools two">
+    <li class="tool">
+      <div class="thead">
         <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width='64' height='64' rx='12' fill='#a4532c'/><g fill='none' stroke='#f6ead2' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'><rect x='17' y='17' width='30' height='30' rx='3.5'/><rect x='23.5' y='23.5' width='17' height='17' rx='2'/><rect x='29.5' y='29.5' width='5' height='5' rx='1'/><path d='M8 28.5h9M8 35.5h9M47 28.5h9M47 35.5h9'/></g></svg>
         <div>
           <h2 class="tname">Mosh <span class="lt">Pit</span></h2>
@@ -160,22 +181,21 @@
 
     <li class="tool">
       <div class="thead">
-        <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="12" fill="#a4532c"/><path d="M8 44 18 37l10 5 10-11 10 4 8-4v23H8z" fill="#f6ead2" fill-opacity=".28"/><g fill="none" stroke="#f6ead2" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 44 18 37l10 5 10-11 10 4 8-4"/><path d="M32 9v46" stroke-dasharray="7 4.5"/></g><path d="M32 7.5 43 13 32 18.5z" fill="#f6ead2"/><path d="M32 45.5 43 51 32 56.5z" fill="#f6ead2"/></svg>
+        <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="12" fill="#a4532c"/><g fill="none" stroke="#f6ead2" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M32.00 15.60L37.63 12.29L38.40 16.25Q38.29 18.16 39.12 17.22L45.63 16.68L44.60 20.59Q43.67 22.26 44.82 21.77L50.92 24.11L48.30 27.18Q46.74 28.29 47.99 28.35L52.47 33.10L48.78 34.73Q46.89 35.05 47.99 35.65L49.96 41.88L45.93 41.74Q44.09 41.21 44.82 42.23L43.90 48.69L40.32 46.82Q38.90 45.54 39.12 46.78L35.48 52.20L33.07 48.97Q32.34 47.20 32.00 48.40L26.37 51.71L25.60 47.75Q25.71 45.84 24.88 46.78L18.37 47.32L19.40 43.41Q20.33 41.74 19.18 42.23L13.08 39.89L15.70 36.82Q17.26 35.71 16.01 35.65L11.53 30.90L15.22 29.27Q17.11 28.95 16.01 28.35L14.04 22.12L18.07 22.26Q19.91 22.79 19.18 21.77L20.10 15.31L23.68 17.18Q25.10 18.46 24.88 17.22L28.52 11.80L30.93 15.03Q31.66 16.80 32.00 15.60Z"/><path d="M38.77 17.94Q38.79 21.38 39.24 24.81M44.20 41.73Q40.84 40.98 37.40 40.65M25.23 46.06Q25.21 42.62 24.76 39.19M16.79 28.53Q20.14 27.75 23.38 26.54"/><circle cx="32" cy="32" r="5.6"/></g></svg>
         <div>
           <h2 class="tname">Cross<span class="lt">cut</span></h2>
           <p class="tag">Sections through 3D models</p>
         </div>
       </div>
       <div class="tbody">
-        <p>Drop in Navisworks NWD models and DWG files with 3D-face surfaces, then cut sections through both together. Results are laid out on earthworks layout and section sheets in the same style as Groundwork, ready to check designs against the existing ground.</p>
+        <p>Open Navisworks models and DWG or DXF surfaces (3D faces, ACIS solids or a DEM of the existing ground) and cut sections through them together. Crosscut draws the A1 earthworks layout plan and section sheets in the PBG style, working in the Simberi plant datum and moving Tabar Island Grid files across as they open.</p>
         <dl class="io">
-          <dt>In</dt><dd><span class="chip">NWD</span><span class="chip">DWG 3D faces</span></dd>
-          <dt>Out</dt><dd><span class="chip">EW layout sheet</span><span class="chip">Section sheet</span></dd>
+          <dt>In</dt><dd><span class="chip">NWD / NWC / FBX</span><span class="chip">DWG / DXF</span></dd>
+          <dt>Out</dt><dd><span class="chip">PDF</span><span class="chip">DXF</span><span class="chip">.crosscut project</span></dd>
         </dl>
       </div>
       <div class="tfoot"><a class="open" data-tool="crosscut" href="https://jamesblyth85-dev.github.io/crosscut/">Open Crosscut <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
     </li>
-
   </ul>
 
   <div class="about">

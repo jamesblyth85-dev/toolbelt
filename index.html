@@ -31,12 +31,9 @@
   .logo svg { width:100%; height:100%; display:block; }
 
   main { padding:12px 20px 6px; }
-  .label { margin:0 0 -4px 2px; font-family:var(--narrow); font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
   /* tool cards: all five in one row across the page, every card the same width and height */
   .tools { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; margin:0 0 12px; }
-  .l1 { grid-row:1; grid-column:1 / span 3; }
-  .l2 { grid-row:1; grid-column:4 / span 2; }
   .tool { background:var(--tb); border:1.5px solid #000; border-radius:6px; display:flex; flex-direction:column; overflow:hidden; min-width:0; transition:box-shadow .15s, transform .15s; }
   .tool:hover, .tool:focus-within { box-shadow:0 6px 20px rgba(0,0,0,.14); transform:translateY(-2px); }
   /* each tool has its own shade: a stronger one behind the name, a light one behind the text */
@@ -79,8 +76,6 @@
 
   @media (max-width:1150px) {
     .tools { grid-template-columns:repeat(3,minmax(0,1fr)); }
-    .l1, .l2 { grid-row:auto; grid-column:1 / -1; }
-    .l2 { margin-top:6px; }
   }
   @media (max-width:860px) {
     .tools { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -117,7 +112,6 @@
 
 <main>
   <div class="tools">
-    <h2 class="label l1">Site investigation &amp; design</h2>
 
     <article class="tool t-groundwork">
       <div class="thead">
@@ -175,7 +169,6 @@
       </div>
       <div class="tfoot"><a class="open" data-tool="griddy" href="https://jamesblyth85-dev.github.io/griddy/">Open Griddy <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
     </article>
-    <h2 class="label l2">3D models &amp; sections</h2>
 
     <article class="tool t-pitboss">
       <div class="thead">

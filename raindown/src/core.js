@@ -185,6 +185,8 @@
     const sq = s => s.replace(/'/g, "''");
     let w = "(UPPER(street_number)='" + sq(num) + "' OR street_no_1='" + sq(num) + "' OR street_no_2='" + sq(num) + "') AND UPPER(street_name) LIKE '" + sq(toks[0]) + "%'";
     if (unit) w += " AND UPPER(unit_number)='" + sq(unit.toUpperCase()) + "'";
+    // the rest of the address in the query too, each word at the start of a word ("RD" or "ROAD"): the service answers at most 60, and a common number and street fill that
+    for (const t of toks.slice(1)) if (t.length >= 2 && /^[A-Z0-9'-]+$/.test(t)) w += TYPES[t] ? " AND (UPPER(address) LIKE '% " + sq(t) + "%' OR UPPER(address) LIKE '% " + TYPES[t] + "%')" : " AND UPPER(address) LIKE '% " + sq(t) + "%'";
     return { where: w, words: toks.slice(1).map(t => [t, TYPES[t] || '']) };
   }
   // keep the candidates whose address has the remaining typed words, in order, each at the start of a word ("rd" also matches "Road")

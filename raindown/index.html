@@ -802,7 +802,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 </div>
 <footer>
   <p>Data: <a href="https://data.arr-software.org/">ARR Data Hub</a>, Bureau of Meteorology (CC BY 4.0), Geoscience Australia (CC BY 4.0). Map: © State of Queensland (CC BY 4.0), © OpenStreetMap contributors. Check every figure against what the council or the job asks for: no warranty is given.</p>
-  <p>Raindown v1.0 · iteration 1 · Developed by James Blyth using Claude.</p>
+  <p>Raindown v1.0 · iteration 2 · Developed by James Blyth using Claude.</p>
 </footer>
 <script>/* @preserve
  * Leaflet 1.9.4, a JS library for interactive maps. https://leafletjs.com
@@ -997,6 +997,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
     const sq = s => s.replace(/'/g, "''");
     let w = "(UPPER(street_number)='" + sq(num) + "' OR street_no_1='" + sq(num) + "' OR street_no_2='" + sq(num) + "') AND UPPER(street_name) LIKE '" + sq(toks[0]) + "%'";
     if (unit) w += " AND UPPER(unit_number)='" + sq(unit.toUpperCase()) + "'";
+    // the rest of the address in the query too, each word at the start of a word ("RD" or "ROAD"): the service answers at most 60, and a common number and street fill that
+    for (const t of toks.slice(1)) if (t.length >= 2 && /^[A-Z0-9'-]+$/.test(t)) w += TYPES[t] ? " AND (UPPER(address) LIKE '% " + sq(t) + "%' OR UPPER(address) LIKE '% " + TYPES[t] + "%')" : " AND UPPER(address) LIKE '% " + sq(t) + "%'";
     return { where: w, words: toks.slice(1).map(t => [t, TYPES[t] || '']) };
   }
   // keep the candidates whose address has the remaining typed words, in order, each at the start of a word ("rd" also matches "Road")
@@ -1162,7 +1164,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 (function () {
   'use strict';
   const C = window.RaindownCore, S = window.RaindownSummary, $ = id => document.getElementById(id);
-  const ITER = '1', MADE = 'Raindown v1.0 (iteration ' + ITER + ')';
+  const ITER = '2', MADE = 'Raindown v1.0 (iteration ' + ITER + ')';
   const RELAY = 'https://arr-ifd.jamesblyth85.workers.dev/';   // passes the request to the Data Hub and lets this page read the answer (the Data Hub does not)
   const CAD = 'https://spatial-gis.information.qld.gov.au/arcgis/rest/services/PlanningCadastre/QSCF_LandParcelPropertyFramework/MapServer';
   const IMG = 'https://spatial-img.information.qld.gov.au/arcgis/rest/services/TimeSeries/AerialOrtho_AllUsers/ImageServer';

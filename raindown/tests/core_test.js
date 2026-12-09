@@ -74,6 +74,22 @@ let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; }, eq = (a, b, m) => { a
   const b1 = C.bomCsv(fs.readFileSync(DR + '2016_depths_-27.588_152.918_ifds.csv', 'utf8')), b2 = C.bomCsv(fs.readFileSync(DR + '2016_depths_-27.588_152.918_ifds_all.csv', 'utf8'));
   eq([b1.title, b1.lat, b1.lon, b1.rows, b1.all, b2.title, b2.all, b2.cols.length], ['IFD Design Rainfall Depth (mm)', -27.588, 152.918, 29, false, 'All Design Rainfall Depth (mm)', true, 18], 'BoM files recognised'); eq(C.bomCsv('Duration,1,2'), null, 'not a BoM file');
   eq(C.bomPage(-27.588, 152.918), 'https://www.bom.gov.au/water/designRainfalls/revised-ifd/?coordinate_type=dd&latitude=-27.5880&longitude=152.9180&sdmin=true&sdhr=true&sdday=true&user_label=&values=depths&update=&year=2016&design=ifds', 'the BoM page for the point');
+
+  // fitted coefficients: from the Data Hub's BoM table (BoM's depths to one decimal, from 5 minutes), checked against BoM's published coefficients for -27.588, 152.918
+  { const rows = fs.readFileSync(DR + '2016_depths_-27.588_152.918_ifds_all.csv', 'latin1').split('\r\n').map(l => l.split(',')), head = rows.find(r => r[0] === 'Duration'), data = rows.filter(r => /^\d/.test(r[0] || ''));
+    const labs = ['63.2%', '50%', '0.5EY', '20%', '0.2EY', '10%', '5%', '2%', '1%', '1 in 200', '1 in 500', '1 in 1000', '1 in 2000'];
+    const L = ['[ALLIFD]', 'BoM IFD Depths', '[BOMIFD(2016)]', 'min (h)\\AEP(%),63.2,50.0,39.35,20.0,18.13,10.0,5.0,2.0,1.0,0.5,0.2,0.1,0.05'].concat(data.filter(r => +r[1] >= 5).map(r => r[1] + ' (' + (r[1] / 60).toFixed(2) + '),' + labs.map(l => (+r[head.indexOf(l)]).toFixed(1)).join(',')), ['[END_BOMIFD(2016)]', '[END_ALLIFD]']);
+    const F = C.fitCoefficients(C.parseHub('[STARTTXT]\n' + L.join('\n') + '\n[ENDTXT]'));
+    eq(F.full, ['63.2%', '0.5EY', '0.2EY', '10%', '5%', '2%', '1%'], 'fitted: the seven DRAINS columns, 0.5EY and 0.2EY from 39.35% and 18.13%'); ok(F.worst < 0.006, 'reproduces the depths it was fitted to within 0.6%: ' + (F.worst * 100).toFixed(2) + '%');
+    const BOM = { '63.2%': [0.90187329, 0.53718346, 0.37068722, -0.17937288, 0.032437786, -0.0026249771, 7.9207377e-5], '10%': [1.5178521, 0.63687372, 0.24194776, -0.11937591, 0.019650694, -0.0013550576, 3.1817992e-5],
+      '5%': [1.6574894, 0.6899997, 0.17750676, -0.091464162, 0.014160244, -0.00085071224, 1.4276478e-5], '2%': [1.8150682, 0.75023836, 0.10398325, -0.059457038, 0.0078250133, -0.00026182138, -6.5429754e-6], '1%': [1.919885, 0.78844643, 0.058073085, -0.039965641, 0.0040959222, 7.2493567e-5, -1.7939219e-5] };
+    let worst = 0; for (const a in BOM) for (let t = 5; t <= 10080; t *= 1.01) worst = Math.max(worst, Math.abs(C.coefDepth(F.num[a], t) / C.coefDepth(BOM[a], t) - 1));
+    ok(worst < 0.005, 'the fitted curves are within 0.5% of BoM\'s own, 5 minutes to 7 days: ' + (worst * 100).toFixed(2) + '%');
+    ok(F.cols['63.2%'].every(v => /^-?\d\.\d+e-\d+$|^-?\d+\.\d+$/.test(v)) && F.cols['63.2%'][6] === C.bomNum(F.num['63.2%'][6]) && /e-5$/.test(F.cols['63.2%'][6]), 'written as BoM writes them: ' + F.cols['63.2%'].join(' '));
+    eq(C.bomNum(7.9207377e-5), '7.9207377e-5', 'small numbers'); eq(C.bomNum(0.90187329), '0.90187329', 'eight figures'); eq(C.bomNum(1.9198850), '1.919885', 'no trailing zeros');
+    const T = C.coefficientTable(F); eq([T.fitted, T.missing, T.rows[0]], [true, [], ['Coefficient', '63.2%', '0.5EY', '0.2EY', '10%', '5%', '2%', '1%']], 'the same block as the pasted ones, marked fitted');
+    const Ff = C.files(C.parseHub(IFD), IFD, 'ifd', {}, place, { coef: C.coefficientTable(C.fitCoefficients(C.parseHub(IFD))) }).map(f => f.name); ok(Ff.includes('DRAINS/IFD_coefficients_fitted.csv') && !Ff.includes('DRAINS/IFD_coefficients.csv'), 'named as fitted in the download');
+    const Fp = C.files(C.parseHub(IFD), IFD, 'ifd', {}, place, { coef: CT }).map(f => f.name); ok(Fp.includes('DRAINS/IFD_coefficients.csv'), 'BoM\'s pasted ones keep the plain name'); }
   // places
   eq(C.parseLatLon('-27.4698, 153.0251'), [-27.4698, 153.0251], 'lat, lon'); eq(C.parseLatLon('153.0251 -27.4698'), [-27.4698, 153.0251], 'lon lat'); eq(C.parseLatLon('27.4698 S 153.0251 E'), [-27.4698, 153.0251], 'S and E'); eq(C.parseLatLon('27.4698, 153.0251'), [-27.4698, 153.0251], 'south assumed'); eq(C.parseLatLon('51.5, -0.12'), null, 'not Australia'); eq(C.parseLatLon('12 Smith St'), null, 'an address');
   eq(C.parseLotPlan('Lot 3 RP12345'), '3RP12345', 'lot on plan'); eq(C.parseLotPlan('3 on SP 200455'), '3SP200455', 'lot on plan, spaced'); eq(C.parseLotPlan('12 Smith St'), null, 'not a lot');

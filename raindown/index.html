@@ -737,6 +737,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   #coefIn { width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #000; border-radius:6px; font:12px/1.35 ui-monospace,Consolas,monospace; resize:vertical; }
   #coefOut .scroll { overflow-x:auto; margin:6px 0 4px; border:1px solid #bbb; } #coefOut table { border-collapse:collapse; font-size:11.5px; } #coefOut th, #coefOut td { border:1px solid #bbb; padding:1px 4px; text-align:right; white-space:nowrap; } #coefOut th:first-child, #coefOut td:first-child { text-align:left; }
   #coefOut th { background:#f1f1f1; } #coefOut td.miss { background:#fdf0ef; } #coefOut .acts { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .coefRes { margin:6px 0 4px; } .coefRes .hint { display:inline; } #coefOut2 .scroll { overflow-x:auto; margin:4px 0; border:1px solid #bbb; } #coefOut2 table { width:auto; margin:0; font-size:11.5px; } #coefOut2 td, #coefOut2 th { white-space:nowrap; text-align:right; padding:1px 4px; } #coefOut2 td:first-child, #coefOut2 th:first-child { text-align:left; }
   #res table { width:100%; border-collapse:collapse; font-size:13px; margin:4px 0 6px; }
   #res th, #res td { border:1px solid #bbb; padding:2px 5px; text-align:left; } #res th { background:#f1f1f1; } #res td.n, #res th.n { text-align:right; }
   #res .acts { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
@@ -792,7 +793,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     </section>
     <section class="box" id="bomBox">
       <h2><span class="n">3</span>BoM IFD for DRAINS <small class="opt-t">optional</small></h2>
-      <p class="hint" style="margin-top:0">DRAINS takes the Bureau's own IFD files and coefficients. The Bureau doesn't allow its site to be read automatically, so save them from its page and bring them here:</p>
+      <p class="hint" style="margin-top:0">Raindown fits the IFD coefficients for DRAINS from the BoM depths by itself. For the Bureau's own coefficients, or its CSV files in the DRAINS folder, save them from its page (the Bureau doesn't allow its site to be read automatically) and bring them here:</p>
       <ol class="how">
         <li><a id="bomLink" class="dis" target="_blank" rel="noopener">Open the BoM page for this point ↗</a></li>
         <li>Press <i>Download</i> under the depths table (and <i>Download All depth design Csvs</i> for the all-designs file), then drop the CSV files here.</li>
@@ -825,7 +826,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 </div>
 <footer>
   <p>Data: <a href="https://data.arr-software.org/">ARR Data Hub</a>, Bureau of Meteorology (CC BY 4.0), Geoscience Australia (CC BY 4.0). Map: © State of Queensland (CC BY 4.0), © OpenStreetMap contributors. Check every figure against what the council or the job asks for: no warranty is given.</p>
-  <p>Raindown v1.0 · iteration 3 · Developed by James Blyth using Claude.</p>
+  <p>Raindown v1.0 · iteration 4 · Developed by James Blyth using Claude.</p>
 </footer>
 <script>/* @preserve
  * Leaflet 1.9.4, a JS library for interactive maps. https://leafletjs.com
@@ -969,7 +970,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     // DRAINS: the files its hydrology import reads, named and laid out as it knows them
     if (set === 'all') { const sl = drainsLosses(raw, place.lat, place.lon); if (sl) add('DRAINS/Storm_Losses.txt', sl); const z = zips && zips.point; if (z && z.bytes) add('DRAINS/Temporal_Patterns.zip', z.bytes, true); }
     for (const b of (drains && drains.bom) || []) add(uniq('DRAINS/' + safe(b.name)), b.bytes, false);
-    if (drains && drains.coef && drains.coef.missing.length < COEF_OUT.length) add('DRAINS/IFD_coefficients.csv', drains.coef.csv);
+    if (drains && drains.coef && drains.coef.missing.length < COEF_OUT.length) add(drains.coef.fitted ? 'DRAINS/IFD_coefficients_fitted.csv' : 'DRAINS/IFD_coefficients.csv', drains.coef.csv);
     return F;
   }
 
@@ -1033,7 +1034,44 @@ svg.leaflet-image-layer.leaflet-interactive path {
   function coefficientTable(P) {
     const missing = COEF_OUT.filter(k => !P.full.includes(k)), rows = [['Coefficient'].concat(COEF_OUT)];
     for (let i = 0; i <= 6; i++) rows.push(['C' + i].concat(COEF_OUT.map(k => (P.cols[k] || [])[i] || '')));
-    return { rows, missing, csv: rows.map(r => r.join(',')).join('\r\n') + '\r\n', tsv: rows.map(r => r.join('\t')).join('\n') };
+    return { rows, missing, fitted: !!P.fitted, worst: P.worst, table: P.table, csv: rows.map(r => r.join(',')).join('\r\n') + '\r\n', tsv: rows.map(r => r.join('\t')).join('\n') };
+  }
+
+  // ---- IFD coefficients fitted to the BoM 2016 depths the Data Hub carries (its BoM IFD table: BoM's published depths to one decimal, 5 min to 7 days;
+  // 39.35% and 18.13% are BoM's 0.5EY and 0.2EY). BoM's form: depth = e^(C0 + C1 ln T + ... + C6 (ln T)^6), T in minutes. Weighted least squares on ln(depth),
+  // each value weighted by the rounding it carries (0.05 mm below 100 mm, 0.5 mm from 100 mm). Not BoM's published numbers: the curve, not the digits, is what matches.
+  const FIT_NOTE = "within 0.75% of BoM's own coefficient curves from 5 minutes to 7 days in testing (BoM's own coefficients are within 0.5% of its published depths); below 5 minutes they can differ by a few per cent";
+  const FIT_AEP = { '63.2%': 63.2, '0.5EY': 39.35, '0.2EY': 18.13, '10%': 10, '5%': 5, '2%': 2, '1%': 1 };
+  function lsq(A, b) {   // least squares by Householder QR (A: m rows x n columns, scaled columns), returns x
+    const m = A.length, n = A[0].length, R = A.map(r => r.slice()), y = b.slice();
+    for (let k = 0; k < n; k++) {
+      let nrm = 0; for (let i = k; i < m; i++) nrm += R[i][k] * R[i][k]; nrm = Math.sqrt(nrm); if (!nrm) continue;
+      const a = R[k][k] > 0 ? -nrm : nrm, v = []; for (let i = k; i < m; i++) v.push(R[i][k]); v[0] -= a; let vv = 0; for (const t of v) vv += t * t; if (!vv) continue;
+      for (let j = k; j < n; j++) { let d = 0; for (let i = k; i < m; i++) d += v[i - k] * R[i][j]; d *= 2 / vv; for (let i = k; i < m; i++) R[i][j] -= d * v[i - k]; }
+      let d = 0; for (let i = k; i < m; i++) d += v[i - k] * y[i]; d *= 2 / vv; for (let i = k; i < m; i++) y[i] -= d * v[i - k];
+    }
+    const x = new Array(n).fill(0); for (let k = n - 1; k >= 0; k--) { let s2 = y[k]; for (let j = k + 1; j < n; j++) s2 -= R[k][j] * x[j]; x[k] = s2 / R[k][k]; }
+    return x;
+  }
+  function fitPoly(mins, depths) {
+    const rows = [], rhs = []; mins.forEach((t, i) => { const d = depths[i]; if (!(d > 0 && t > 0)) return; const w = d / (d >= 100 ? 0.5 : 0.05), x = Math.log(t); rows.push([0, 1, 2, 3, 4, 5, 6].map(p => w * Math.pow(x, p))); rhs.push(w * Math.log(d)); });
+    if (rows.length < 8) return null;
+    const sc = [0, 1, 2, 3, 4, 5, 6].map(j => Math.sqrt(rows.reduce((s2, r) => s2 + r[j] * r[j], 0)) || 1), c = lsq(rows.map(r => r.map((v, j) => v / sc[j])), rhs);
+    return c.map((v, j) => v / sc[j]);
+  }
+  const bomNum = v => Math.abs(v) < 1e-4 && v !== 0 ? v.toExponential(7).replace(/\.?0+e/, 'e').replace('e+', 'e') : String(parseFloat(v.toPrecision(8)));   // as BoM writes them: 0.90187329, 7.9207377e-5
+  const coefDepth = (C, t) => Math.exp(C.reduce((s2, c, i) => s2 + c * Math.pow(Math.log(t), i), 0));
+  // the coefficient block, fitted: { cols, full, notes, fitted: true, table, worst } (the same shape as parseCoefficients, for coefficientTable)
+  function fitCoefficients(H) {
+    const t = ifdTables(H).find(x => /^BOMIFD/i.test(x.tag)); if (!t) return null;
+    const cols = {}, num = {}; let worst = 0;
+    for (const [lab, aep] of Object.entries(FIT_AEP)) {
+      const ai = t.aeps.findIndex(a => Math.abs(a - aep) < 1e-6); if (ai < 0) continue;
+      const mins = t.durs.filter((d, i) => isFinite(t.depth[i][ai])), deps = t.durs.map((d, i) => t.depth[i][ai]).filter(isFinite), C = fitPoly(mins, deps); if (!C) continue;
+      num[lab] = C; cols[lab] = C.map(bomNum);
+      mins.forEach((m, i) => { worst = Math.max(worst, Math.abs(coefDepth(C, m) / deps[i] - 1)); });
+    }
+    return { cols, num, full: Object.keys(cols), notes: [], fitted: true, table: t.name, from: t.durs[0], to: t.durs[t.durs.length - 1], worst };
   }
 
   // ---- zip: deflated where the browser can (CompressionStream), stored otherwise and for files already compressed
@@ -1107,7 +1145,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     return [500000 + TM.k0 * TM.A * E, 10000000 + TM.k0 * TM.A * N, z];
   }
 
-  const api = { rawBlock, drainsLosses, bomCell, bomPage, bomCsv, parseCoefficients, coefficientTable, COEF_OUT, LAYERS, SETS, HUB, hubQuery, hubUrl, parseHub, clean, kv, find, has, missing, isTable, isPre, isIfd, prettyTag, ifdTable, ifdTables, preTable, depthAt, csv, ifdCsv, preCsv, files, crc32, zip, inAus, inQld, parseLatLon, parseLotPlan, addrWhere, addrKeep, zoneOf, tmFwd };
+  const api = { FIT_NOTE, fitCoefficients, fitPoly, coefDepth, bomNum, FIT_AEP, rawBlock, drainsLosses, bomCell, bomPage, bomCsv, parseCoefficients, coefficientTable, COEF_OUT, LAYERS, SETS, HUB, hubQuery, hubUrl, parseHub, clean, kv, find, has, missing, isTable, isPre, isIfd, prettyTag, ifdTable, ifdTables, preTable, depthAt, csv, ifdCsv, preCsv, files, crc32, zip, inAus, inQld, parseLatLon, parseLotPlan, addrWhere, addrKeep, zoneOf, tmFwd };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.RaindownCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -1207,9 +1245,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
       ['Storm_Losses.txt', dr.includes('Storm_Losses.txt') ? 'Storm losses and median pre-burst (ARR Data Hub file)' : 'not in this download' + (all ? ': the losses or pre-burst did not come' : ' (all rainfall data only)')],
       ['Temporal_Patterns.zip', dr.includes('Temporal_Patterns.zip') ? 'The point temporal patterns for the region' : 'not in this download' + (all ? ': the patterns file did not come' : ' (all rainfall data only)')],
       ...(dr.filter(n => /\.csv$/i.test(n) && n !== 'IFD_coefficients.csv').map(n => [n, 'BoM 2016 design rainfall depths, as saved from the Bureau\'s page'])),
-      ['IFD_coefficients.csv', dr.includes('IFD_coefficients.csv') ? 'BoM coefficients C0 to C6 for 63.2%, 0.5EY, 0.2EY, 10%, 5%, 2% and 1%' + (o.coef && o.coef.missing.length ? ' (missing: ' + o.coef.missing.join(', ') + ')' : '') : 'not in this download: paste the coefficients from the BoM page into Raindown']]));
+      dr.includes('IFD_coefficients_fitted.csv') ? ['IFD_coefficients_fitted.csv', 'Coefficients C0 to C6 for 63.2%, 0.5EY, 0.2EY, 10%, 5%, 2% and 1%, fitted by Raindown to the BoM 2016 depths: ' + C.FIT_NOTE + '. Not BoM\'s published numbers; BoM\'s own can be pasted into Raindown instead.']
+        : ['IFD_coefficients.csv', dr.includes('IFD_coefficients.csv') ? 'BoM coefficients C0 to C6 for 63.2%, 0.5EY, 0.2EY, 10%, 5%, 2% and 1%, as pasted from the BoM page' + (o.coef && o.coef.missing.length ? ' (missing: ' + o.coef.missing.join(', ') + ')' : '') : 'not in this download']]));
     if (!dr.some(n => /^2016_/.test(n))) out.push('<p class="cap">The BoM IFD files come from the Bureau\'s own page (its site may not be read automatically): <a href="' + esc(C.bomPage(p.lat, p.lon)) + '">the BoM design rainfall page for this point</a>.</p>');
-    if (o.coef && o.coef.missing.length < 7) out.push('<h3>IFD coefficients</h3>', T(o.coef.rows[0].map((h, i) => i ? '#' + h : h), o.coef.rows.slice(1), 'small'), '<p class="cap">Depth (mm) = e^(C0 + C1 ln T + C2 (ln T)² + … + C6 (ln T)⁶), T the duration in minutes. 0.5EY and 0.2EY are the very frequent design rainfall coefficients.</p>');
+    if (o.coef && o.coef.missing.length < 7) out.push('<h3>IFD coefficients</h3>', T(o.coef.rows[0].map((h, i) => i ? '#' + h : h), o.coef.rows.slice(1), 'small'), '<p class="cap">Depth (mm) = e^(C0 + C1 ln T + C2 (ln T)² + … + C6 (ln T)⁶), T the duration in minutes. 0.5EY and 0.2EY are the very frequent design rainfall coefficients. ' + (o.coef.fitted ? 'Fitted by Raindown to the ' + esc(o.coef.table || 'BoM IFD') + ' depths from the Data Hub (5 minutes to 7 days, weighted by their rounding; reproduces them within ' + (o.coef.worst * 100).toFixed(2) + '%): ' + esc(C.FIT_NOTE) + '. The digits differ from BoM\'s even where the curves agree.' : 'BoM\'s own, as pasted from its page.') + '</p>');
     // files and sources
     out.push('<h2>In the download</h2>', T(['File', '#Size'], o.files.map(f => [f.name, f.size == null ? '' : f.size >= 1024 ? n(f.size / 1024, 0) + ' kB' : f.size + ' B']), 'small'));
     const src = [['ARR Data Hub', 'Australian Rainfall and Runoff Data Hub' + (H.version ? ' ' + H.version : '') + ': ' + (all ? 'every rainfall layer' : 'the IFD layers') + ' for the point. The tables are © Commonwealth of Australia (Bureau of Meteorology and Geoscience Australia) under CC BY 4.0 where they are theirs; the enveloped, rebaselined and climate adjusted tables are the Data Hub\'s adaptations', o.hubUrl],
@@ -1242,7 +1281,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       [/^Losses\//, 'Storm initial and continuing losses (rural values: not for direct use in urban areas).'], [/^Temporal patterns\//, 'The ARR temporal patterns for the region, as the Data Hub publishes them (zip of CSV files).'],
       [/^Climate change\//, 'Climate change factors for rainfall and losses, and the temperature changes, by SSP scenario and year.'], [/^ARF/, 'Areal reduction factor parameters for the region.'], [/^River region/, 'The river region (Australian river basins).'],
       [/^Summary\.html$/, 'A printable summary: the place on a map, the key figures and the sources.'], [/^Other\//, 'Other blocks the Data Hub sent, as they came.'],
-      [/^DRAINS\//, 'For DRAINS: the files its hydrology import reads, named and laid out as it knows them. Storm_Losses.txt (storm losses and median pre-burst, ARR Data Hub layout), Temporal_Patterns.zip (the point temporal patterns), the BoM IFD depth CSV files as saved from the Bureau\'s page, and IFD_coefficients.csv (C0 to C6 for 63.2%, 0.5EY, 0.2EY, 10%, 5%, 2% and 1%, ready to paste into the hydrology import).']];
+      [/^DRAINS\//, 'For DRAINS: the files its hydrology import reads, named and laid out as it knows them. Storm_Losses.txt (storm losses and median pre-burst, ARR Data Hub layout), Temporal_Patterns.zip (the point temporal patterns), the BoM IFD depth CSV files as saved from the Bureau\'s page, and the IFD coefficients C0 to C6 for 63.2%, 0.5EY, 0.2EY, 10%, 5%, 2% and 1% ready to paste into the hydrology import: IFD_coefficients.csv when BoM\'s own were pasted into Raindown, otherwise IFD_coefficients_fitted.csv, fitted by Raindown to the BoM 2016 depths (' + C.FIT_NOTE + '; not BoM\'s published numbers).']];
     const seen = new Set();
     for (const f of o.files) { const nt = notes.find(x => x[0].test(f.name)); const key = nt ? String(nt[0]) : f.name; if (nt && !seen.has(key)) { seen.add(key); say(''); say(wrap(nt[1])); } say('  ' + f.name); }
     if (!o.files.some(f => /^DRAINS\/2016_/.test(f.name))) { say(''); say(wrap('BoM IFD files for DRAINS: the Bureau does not allow its site to be read automatically, so save them from its page: ' + C.bomPage(p.lat, p.lon) + ' (Download under the depths table; Coefficients for C0 to C6; Very Frequent for 0.5EY and 0.2EY), then add them in Raindown.')); }
@@ -1265,7 +1304,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 (function () {
   'use strict';
   const C = window.RaindownCore, S = window.RaindownSummary, $ = id => document.getElementById(id);
-  const ITER = '3', MADE = 'Raindown v1.0 (iteration ' + ITER + ')';
+  const ITER = '4', MADE = 'Raindown v1.0 (iteration ' + ITER + ')';
   const RELAY = 'https://arr-ifd.jamesblyth85.workers.dev/';   // passes the request to the Data Hub and lets this page read the answer (the Data Hub does not)
   const CAD = 'https://spatial-gis.information.qld.gov.au/arcgis/rest/services/PlanningCadastre/QSCF_LandParcelPropertyFramework/MapServer';
   const IMG = 'https://spatial-img.information.qld.gov.au/arcgis/rest/services/TimeSeries/AerialOrtho_AllUsers/ImageServer';
@@ -1438,7 +1477,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       }
       // 3. the summary's aerial, the files, the zip
       step('pack', 'Putting the download together'); const air = await aerial(p), when = new Date();
-      const bomHere = st.bom.filter(f => sameCell(f, p)), coef = coefHere() ? st.coef : null, F = C.files(H, A.raw, set, zips, p, { bom: bomHere, coef }), sized = F.map(f => ({ name: f.name, size: typeof f.data === 'string' ? new TextEncoder().encode(f.data).length : f.data.length }));
+      const bomHere = st.bom.filter(f => sameCell(f, p)), fit = C.fitCoefficients(H), coef = coefHere() ? st.coef : fit ? C.coefficientTable(fit) : null, F = C.files(H, A.raw, set, zips, p, { bom: bomHere, coef }), sized = F.map(f => ({ name: f.name, size: typeof f.data === 'string' ? new TextEncoder().encode(f.data).length : f.data.length }));
       const o = { H, set, place: p, coef, zips, missing: miss, missingWhy: missWhy, relay: A.relay, when, made: MADE, aerial: air.img || null, aerialWhy: air.why || '', hubUrl, files: sized.concat([{ name: 'README.txt', size: null }, { name: 'Summary.html', size: null }]) };
       const summary = S.html(o), readme = S.readme(o), root = 'Raindown ' + tidy(placeName(p)) + (set === 'all' ? ' - all rainfall' : ' - IFD');
       const list = [{ name: 'README.txt', data: readme }, { name: 'Summary.html', data: summary }].concat(F).map(f => Object.assign({}, f, { name: root + '/' + f.name }));
@@ -1455,11 +1494,15 @@ svg.leaflet-image-layer.leaflet-interactive path {
     if (o.set === 'all') { if (F.tp.code) more.push('temporal patterns ' + F.tp.code); if (F.L['Storm Initial Losses (mm)']) more.push('losses IL ' + F.L['Storm Initial Losses (mm)'] + ' mm, CL ' + F.L['Storm Continuing Losses (mm/h)'] + ' mm/h (rural)'); if (F.arf.Zone) more.push('ARF zone ' + F.arf.Zone); if (F.rr['River Name']) more.push(F.rr['River Name']); }
     if (more.length) h += '<p class="hint" style="margin:0 0 4px">Also: ' + esc(more.join(' · ')) + '.</p>';
     const dr = o.files.filter(f => /^DRAINS\//.test(f.name)).map(f => f.name.slice(7)); if (dr.length) h += '<p class="hint" style="margin:0 0 4px">For DRAINS: ' + esc(dr.join(' · ')) + '.</p>';
+    if (o.coef && o.coef.missing.length < 7) h += '<div class="coefRes"><b>IFD coefficients</b> ' + (o.coef.fitted ? '<span class="hint">fitted by Raindown to the BoM 2016 depths (' + esc(C.FIT_NOTE) + '). Not BoM\'s published numbers: paste those in step 3 to use them instead.</span>' : '<span class="hint">BoM\'s own, as pasted in step 3.</span>')
+      + '<div id="coefOut2"><div class="scroll"><table><tr>' + o.coef.rows[0].map(x => '<th>' + esc(x) + '</th>').join('') + '</tr>' + o.coef.rows.slice(1).map(r => '<tr>' + r.map(v => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('') + '</table></div></div>'
+      + '<div class="acts"><button class="btn" type="button" id="coefCopy2">Copy for the sheet</button><span class="hint" id="coefMsg2">Pastes into the red Coefficient cell.</span></div></div>';
     if (o.missing.length) h += '<p class="note"><b>Not included:</b> ' + esc(o.missing.map(k => C.LAYERS[k].name).join('; ')) + '. ' + esc(o.missingWhy) + '</p>';
     h += '<div class="acts"><button class="btn" type="button" id="openSum">Open the summary</button><button class="btn" type="button" id="again">Download again</button></div>';
     $('res').innerHTML = h;
     $('openSum').onclick = () => { const u = URL.createObjectURL(new Blob([summary], { type: 'text/html' })), w = window.open(u, '_blank'); if (!w) save(summary, name.replace(/\.zip$/, '_summary.html'), 'text/html'); setTimeout(() => URL.revokeObjectURL(u), 60000); };
     $('again').onclick = () => save(bytes, name, 'application/zip');
+    if ($('coefCopy2')) $('coefCopy2').onclick = () => copyText(o.coef.tsv, $('coefMsg2'));
   }
   // the relay or the Data Hub out of reach: the Data Hub's page in a new tab, saved as text, read from here
   function offerSaved(hubUrl, why) {
@@ -1496,6 +1539,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
   ['dragleave', 'drop'].forEach(k => drop.addEventListener(k, e => { e.preventDefault(); drop.classList.remove('on'); }));
   drop.addEventListener('drop', e => addBom([...(e.dataTransfer && e.dataTransfer.files) || []]));
   $('bomList').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) { st.bom.splice(+b.dataset.i, 1); bomList(); } });
+  async function copyText(text, msg) {
+    try { await navigator.clipboard.writeText(text); msg.textContent = 'Copied: paste it into the red Coefficient cell.'; }
+    catch (e) { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); const okc = document.execCommand && document.execCommand('copy'); ta.remove(); msg.textContent = okc ? 'Copied: paste it into the red Coefficient cell.' : 'The browser would not copy: the CSV is in the download.'; }
+  }
   // coefficients carry no place: they belong to the BoM grid cell of the point they were pasted for
   const coefHere = () => !!st.coef && !!st.place && st.coefCell === C.bomCell(st.place.lat, st.place.lon);
   function coefWhere() { const n = $('coefWhere'); if (n) n.hidden = !st.coef || !st.place || coefHere(); }
@@ -1509,7 +1556,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       + '<p class="note" id="coefWhere" hidden>These coefficients were pasted for another point (another BoM grid cell), so they are not included. Paste the ones for this point.</p>'
       + '<div class="acts"><button class="btn" type="button" id="coefCopy">Copy for the sheet</button><span class="hint" id="coefMsg">Pastes into the red Coefficient cell; goes in the zip as DRAINS/IFD_coefficients.csv.</span></div>';
     coefWhere();
-    $('coefCopy').onclick = async () => { try { await navigator.clipboard.writeText(T.tsv); $('coefMsg').textContent = 'Copied: paste it into the red Coefficient cell.'; } catch (e) { const ta = document.createElement('textarea'); ta.value = T.tsv; document.body.appendChild(ta); ta.select(); const okc = document.execCommand && document.execCommand('copy'); ta.remove(); $('coefMsg').textContent = okc ? 'Copied: paste it into the red Coefficient cell.' : 'The browser would not copy: the CSV is in the download.'; } };
+    $('coefCopy').onclick = () => copyText(T.tsv, $('coefMsg'));
   }
   $('coefIn').addEventListener('input', coefShow);
 

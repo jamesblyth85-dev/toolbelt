@@ -76,6 +76,7 @@
   #coefIn { width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #000; border-radius:6px; font:12px/1.35 ui-monospace,Consolas,monospace; resize:vertical; }
   #coefOut .scroll { overflow-x:auto; margin:6px 0 4px; border:1px solid #bbb; } #coefOut table { border-collapse:collapse; font-size:11.5px; } #coefOut th, #coefOut td { border:1px solid #bbb; padding:1px 4px; text-align:right; white-space:nowrap; } #coefOut th:first-child, #coefOut td:first-child { text-align:left; }
   #coefOut th { background:#f1f1f1; } #coefOut td.miss { background:#fdf0ef; } #coefOut .acts { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .coefRes { margin:6px 0 4px; } .coefRes .hint { display:inline; } #coefOut2 .scroll { overflow-x:auto; margin:4px 0; border:1px solid #bbb; } #coefOut2 table { width:auto; margin:0; font-size:11.5px; } #coefOut2 td, #coefOut2 th { white-space:nowrap; text-align:right; padding:1px 4px; } #coefOut2 td:first-child, #coefOut2 th:first-child { text-align:left; }
   #res table { width:100%; border-collapse:collapse; font-size:13px; margin:4px 0 6px; }
   #res th, #res td { border:1px solid #bbb; padding:2px 5px; text-align:left; } #res th { background:#f1f1f1; } #res td.n, #res th.n { text-align:right; }
   #res .acts { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
@@ -131,7 +132,7 @@
     </section>
     <section class="box" id="bomBox">
       <h2><span class="n">3</span>BoM IFD for DRAINS <small class="opt-t">optional</small></h2>
-      <p class="hint" style="margin-top:0">DRAINS takes the Bureau's own IFD files and coefficients. The Bureau doesn't allow its site to be read automatically, so save them from its page and bring them here:</p>
+      <p class="hint" style="margin-top:0">Raindown fits the IFD coefficients for DRAINS from the BoM depths by itself. For the Bureau's own coefficients, or its CSV files in the DRAINS folder, save them from its page (the Bureau doesn't allow its site to be read automatically) and bring them here:</p>
       <ol class="how">
         <li><a id="bomLink" class="dis" target="_blank" rel="noopener">Open the BoM page for this point ↗</a></li>
         <li>Press <i>Download</i> under the depths table (and <i>Download All depth design Csvs</i> for the all-designs file), then drop the CSV files here.</li>

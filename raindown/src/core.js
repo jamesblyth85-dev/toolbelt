@@ -134,7 +134,7 @@
     // DRAINS: the files its hydrology import reads, named and laid out as it knows them
     if (set === 'all') { const sl = drainsLosses(raw, place.lat, place.lon); if (sl) add('DRAINS/Storm_Losses.txt', sl); const z = zips && zips.point; if (z && z.bytes) add('DRAINS/Temporal_Patterns.zip', z.bytes, true); }
     for (const b of (drains && drains.bom) || []) add(uniq('DRAINS/' + safe(b.name)), b.bytes, false);
-    if (drains && drains.coef && drains.coef.missing.length < COEF_OUT.length) add('DRAINS/IFD_coefficients.csv', drains.coef.csv);
+    if (drains && drains.coef && drains.coef.missing.length < COEF_OUT.length) add(drains.coef.fitted ? 'DRAINS/IFD_coefficients_fitted.csv' : 'DRAINS/IFD_coefficients.csv', drains.coef.csv);
     return F;
   }
 
@@ -198,7 +198,44 @@
   function coefficientTable(P) {
     const missing = COEF_OUT.filter(k => !P.full.includes(k)), rows = [['Coefficient'].concat(COEF_OUT)];
     for (let i = 0; i <= 6; i++) rows.push(['C' + i].concat(COEF_OUT.map(k => (P.cols[k] || [])[i] || '')));
-    return { rows, missing, csv: rows.map(r => r.join(',')).join('\r\n') + '\r\n', tsv: rows.map(r => r.join('\t')).join('\n') };
+    return { rows, missing, fitted: !!P.fitted, worst: P.worst, table: P.table, csv: rows.map(r => r.join(',')).join('\r\n') + '\r\n', tsv: rows.map(r => r.join('\t')).join('\n') };
+  }
+
+  // ---- IFD coefficients fitted to the BoM 2016 depths the Data Hub carries (its BoM IFD table: BoM's published depths to one decimal, 5 min to 7 days;
+  // 39.35% and 18.13% are BoM's 0.5EY and 0.2EY). BoM's form: depth = e^(C0 + C1 ln T + ... + C6 (ln T)^6), T in minutes. Weighted least squares on ln(depth),
+  // each value weighted by the rounding it carries (0.05 mm below 100 mm, 0.5 mm from 100 mm). Not BoM's published numbers: the curve, not the digits, is what matches.
+  const FIT_NOTE = "within 0.75% of BoM's own coefficient curves from 5 minutes to 7 days in testing (BoM's own coefficients are within 0.5% of its published depths); below 5 minutes they can differ by a few per cent";
+  const FIT_AEP = { '63.2%': 63.2, '0.5EY': 39.35, '0.2EY': 18.13, '10%': 10, '5%': 5, '2%': 2, '1%': 1 };
+  function lsq(A, b) {   // least squares by Householder QR (A: m rows x n columns, scaled columns), returns x
+    const m = A.length, n = A[0].length, R = A.map(r => r.slice()), y = b.slice();
+    for (let k = 0; k < n; k++) {
+      let nrm = 0; for (let i = k; i < m; i++) nrm += R[i][k] * R[i][k]; nrm = Math.sqrt(nrm); if (!nrm) continue;
+      const a = R[k][k] > 0 ? -nrm : nrm, v = []; for (let i = k; i < m; i++) v.push(R[i][k]); v[0] -= a; let vv = 0; for (const t of v) vv += t * t; if (!vv) continue;
+      for (let j = k; j < n; j++) { let d = 0; for (let i = k; i < m; i++) d += v[i - k] * R[i][j]; d *= 2 / vv; for (let i = k; i < m; i++) R[i][j] -= d * v[i - k]; }
+      let d = 0; for (let i = k; i < m; i++) d += v[i - k] * y[i]; d *= 2 / vv; for (let i = k; i < m; i++) y[i] -= d * v[i - k];
+    }
+    const x = new Array(n).fill(0); for (let k = n - 1; k >= 0; k--) { let s2 = y[k]; for (let j = k + 1; j < n; j++) s2 -= R[k][j] * x[j]; x[k] = s2 / R[k][k]; }
+    return x;
+  }
+  function fitPoly(mins, depths) {
+    const rows = [], rhs = []; mins.forEach((t, i) => { const d = depths[i]; if (!(d > 0 && t > 0)) return; const w = d / (d >= 100 ? 0.5 : 0.05), x = Math.log(t); rows.push([0, 1, 2, 3, 4, 5, 6].map(p => w * Math.pow(x, p))); rhs.push(w * Math.log(d)); });
+    if (rows.length < 8) return null;
+    const sc = [0, 1, 2, 3, 4, 5, 6].map(j => Math.sqrt(rows.reduce((s2, r) => s2 + r[j] * r[j], 0)) || 1), c = lsq(rows.map(r => r.map((v, j) => v / sc[j])), rhs);
+    return c.map((v, j) => v / sc[j]);
+  }
+  const bomNum = v => Math.abs(v) < 1e-4 && v !== 0 ? v.toExponential(7).replace(/\.?0+e/, 'e').replace('e+', 'e') : String(parseFloat(v.toPrecision(8)));   // as BoM writes them: 0.90187329, 7.9207377e-5
+  const coefDepth = (C, t) => Math.exp(C.reduce((s2, c, i) => s2 + c * Math.pow(Math.log(t), i), 0));
+  // the coefficient block, fitted: { cols, full, notes, fitted: true, table, worst } (the same shape as parseCoefficients, for coefficientTable)
+  function fitCoefficients(H) {
+    const t = ifdTables(H).find(x => /^BOMIFD/i.test(x.tag)); if (!t) return null;
+    const cols = {}, num = {}; let worst = 0;
+    for (const [lab, aep] of Object.entries(FIT_AEP)) {
+      const ai = t.aeps.findIndex(a => Math.abs(a - aep) < 1e-6); if (ai < 0) continue;
+      const mins = t.durs.filter((d, i) => isFinite(t.depth[i][ai])), deps = t.durs.map((d, i) => t.depth[i][ai]).filter(isFinite), C = fitPoly(mins, deps); if (!C) continue;
+      num[lab] = C; cols[lab] = C.map(bomNum);
+      mins.forEach((m, i) => { worst = Math.max(worst, Math.abs(coefDepth(C, m) / deps[i] - 1)); });
+    }
+    return { cols, num, full: Object.keys(cols), notes: [], fitted: true, table: t.name, from: t.durs[0], to: t.durs[t.durs.length - 1], worst };
   }
 
   // ---- zip: deflated where the browser can (CompressionStream), stored otherwise and for files already compressed
@@ -272,6 +309,6 @@
     return [500000 + TM.k0 * TM.A * E, 10000000 + TM.k0 * TM.A * N, z];
   }
 
-  const api = { rawBlock, drainsLosses, bomCell, bomPage, bomCsv, parseCoefficients, coefficientTable, COEF_OUT, LAYERS, SETS, HUB, hubQuery, hubUrl, parseHub, clean, kv, find, has, missing, isTable, isPre, isIfd, prettyTag, ifdTable, ifdTables, preTable, depthAt, csv, ifdCsv, preCsv, files, crc32, zip, inAus, inQld, parseLatLon, parseLotPlan, addrWhere, addrKeep, zoneOf, tmFwd };
+  const api = { FIT_NOTE, fitCoefficients, fitPoly, coefDepth, bomNum, FIT_AEP, rawBlock, drainsLosses, bomCell, bomPage, bomCsv, parseCoefficients, coefficientTable, COEF_OUT, LAYERS, SETS, HUB, hubQuery, hubUrl, parseHub, clean, kv, find, has, missing, isTable, isPre, isIfd, prettyTag, ifdTable, ifdTables, preTable, depthAt, csv, ifdCsv, preCsv, files, crc32, zip, inAus, inQld, parseLatLon, parseLotPlan, addrWhere, addrKeep, zoneOf, tmFwd };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.RaindownCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

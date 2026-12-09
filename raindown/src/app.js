@@ -175,7 +175,7 @@
       }
       // 3. the summary's aerial, the files, the zip
       step('pack', 'Putting the download together'); const air = await aerial(p), when = new Date();
-      const bomHere = st.bom.filter(f => sameCell(f, p)), coef = coefHere() ? st.coef : null, F = C.files(H, A.raw, set, zips, p, { bom: bomHere, coef }), sized = F.map(f => ({ name: f.name, size: typeof f.data === 'string' ? new TextEncoder().encode(f.data).length : f.data.length }));
+      const bomHere = st.bom.filter(f => sameCell(f, p)), fit = C.fitCoefficients(H), coef = coefHere() ? st.coef : fit ? C.coefficientTable(fit) : null, F = C.files(H, A.raw, set, zips, p, { bom: bomHere, coef }), sized = F.map(f => ({ name: f.name, size: typeof f.data === 'string' ? new TextEncoder().encode(f.data).length : f.data.length }));
       const o = { H, set, place: p, coef, zips, missing: miss, missingWhy: missWhy, relay: A.relay, when, made: MADE, aerial: air.img || null, aerialWhy: air.why || '', hubUrl, files: sized.concat([{ name: 'README.txt', size: null }, { name: 'Summary.html', size: null }]) };
       const summary = S.html(o), readme = S.readme(o), root = 'Raindown ' + tidy(placeName(p)) + (set === 'all' ? ' - all rainfall' : ' - IFD');
       const list = [{ name: 'README.txt', data: readme }, { name: 'Summary.html', data: summary }].concat(F).map(f => Object.assign({}, f, { name: root + '/' + f.name }));
@@ -192,11 +192,15 @@
     if (o.set === 'all') { if (F.tp.code) more.push('temporal patterns ' + F.tp.code); if (F.L['Storm Initial Losses (mm)']) more.push('losses IL ' + F.L['Storm Initial Losses (mm)'] + ' mm, CL ' + F.L['Storm Continuing Losses (mm/h)'] + ' mm/h (rural)'); if (F.arf.Zone) more.push('ARF zone ' + F.arf.Zone); if (F.rr['River Name']) more.push(F.rr['River Name']); }
     if (more.length) h += '<p class="hint" style="margin:0 0 4px">Also: ' + esc(more.join(' · ')) + '.</p>';
     const dr = o.files.filter(f => /^DRAINS\//.test(f.name)).map(f => f.name.slice(7)); if (dr.length) h += '<p class="hint" style="margin:0 0 4px">For DRAINS: ' + esc(dr.join(' · ')) + '.</p>';
+    if (o.coef && o.coef.missing.length < 7) h += '<div class="coefRes"><b>IFD coefficients</b> ' + (o.coef.fitted ? '<span class="hint">fitted by Raindown to the BoM 2016 depths (' + esc(C.FIT_NOTE) + '). Not BoM\'s published numbers: paste those in step 3 to use them instead.</span>' : '<span class="hint">BoM\'s own, as pasted in step 3.</span>')
+      + '<div id="coefOut2"><div class="scroll"><table><tr>' + o.coef.rows[0].map(x => '<th>' + esc(x) + '</th>').join('') + '</tr>' + o.coef.rows.slice(1).map(r => '<tr>' + r.map(v => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('') + '</table></div></div>'
+      + '<div class="acts"><button class="btn" type="button" id="coefCopy2">Copy for the sheet</button><span class="hint" id="coefMsg2">Pastes into the red Coefficient cell.</span></div></div>';
     if (o.missing.length) h += '<p class="note"><b>Not included:</b> ' + esc(o.missing.map(k => C.LAYERS[k].name).join('; ')) + '. ' + esc(o.missingWhy) + '</p>';
     h += '<div class="acts"><button class="btn" type="button" id="openSum">Open the summary</button><button class="btn" type="button" id="again">Download again</button></div>';
     $('res').innerHTML = h;
     $('openSum').onclick = () => { const u = URL.createObjectURL(new Blob([summary], { type: 'text/html' })), w = window.open(u, '_blank'); if (!w) save(summary, name.replace(/\.zip$/, '_summary.html'), 'text/html'); setTimeout(() => URL.revokeObjectURL(u), 60000); };
     $('again').onclick = () => save(bytes, name, 'application/zip');
+    if ($('coefCopy2')) $('coefCopy2').onclick = () => copyText(o.coef.tsv, $('coefMsg2'));
   }
   // the relay or the Data Hub out of reach: the Data Hub's page in a new tab, saved as text, read from here
   function offerSaved(hubUrl, why) {
@@ -233,6 +237,10 @@
   ['dragleave', 'drop'].forEach(k => drop.addEventListener(k, e => { e.preventDefault(); drop.classList.remove('on'); }));
   drop.addEventListener('drop', e => addBom([...(e.dataTransfer && e.dataTransfer.files) || []]));
   $('bomList').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) { st.bom.splice(+b.dataset.i, 1); bomList(); } });
+  async function copyText(text, msg) {
+    try { await navigator.clipboard.writeText(text); msg.textContent = 'Copied: paste it into the red Coefficient cell.'; }
+    catch (e) { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); const okc = document.execCommand && document.execCommand('copy'); ta.remove(); msg.textContent = okc ? 'Copied: paste it into the red Coefficient cell.' : 'The browser would not copy: the CSV is in the download.'; }
+  }
   // coefficients carry no place: they belong to the BoM grid cell of the point they were pasted for
   const coefHere = () => !!st.coef && !!st.place && st.coefCell === C.bomCell(st.place.lat, st.place.lon);
   function coefWhere() { const n = $('coefWhere'); if (n) n.hidden = !st.coef || !st.place || coefHere(); }
@@ -246,7 +254,7 @@
       + '<p class="note" id="coefWhere" hidden>These coefficients were pasted for another point (another BoM grid cell), so they are not included. Paste the ones for this point.</p>'
       + '<div class="acts"><button class="btn" type="button" id="coefCopy">Copy for the sheet</button><span class="hint" id="coefMsg">Pastes into the red Coefficient cell; goes in the zip as DRAINS/IFD_coefficients.csv.</span></div>';
     coefWhere();
-    $('coefCopy').onclick = async () => { try { await navigator.clipboard.writeText(T.tsv); $('coefMsg').textContent = 'Copied: paste it into the red Coefficient cell.'; } catch (e) { const ta = document.createElement('textarea'); ta.value = T.tsv; document.body.appendChild(ta); ta.select(); const okc = document.execCommand && document.execCommand('copy'); ta.remove(); $('coefMsg').textContent = okc ? 'Copied: paste it into the red Coefficient cell.' : 'The browser would not copy: the CSV is in the download.'; } };
+    $('coefCopy').onclick = () => copyText(T.tsv, $('coefMsg'));
   }
   $('coefIn').addEventListener('input', coefShow);
 

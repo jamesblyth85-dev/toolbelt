@@ -10,9 +10,10 @@ Every download also holds the Data Hub's own answer, a README, a printable summa
 - `Storm_Losses.txt`: storm losses and median pre-burst in the ARR Data Hub layout DRAINS reads (all rainfall data).
 - `Temporal_Patterns.zip`: the point temporal patterns for the region (all rainfall data).
 - `2016_depths_<lat>_<lon>_ifds.csv` and `..._ifds_all.csv`: the BoM 2016 IFD depth files, exactly as saved from the Bureau's page.
-- `IFD_coefficients.csv`: the BoM coefficients C0 to C6 for 63.2%, 0.5EY, 0.2EY, 10%, 5%, 2% and 1% (0.5EY and 0.2EY from the very frequent design rainfalls), also copied tab separated for pasting into the hydrology import sheet.
+- `IFD_coefficients_fitted.csv` (every download): coefficients C0 to C6 for 63.2%, 0.5EY, 0.2EY, 10%, 5%, 2% and 1%, fitted by Raindown to the BoM 2016 depths the ARR Data Hub carries (BoM's published depths to one decimal, 5 minutes to 7 days; its 39.35% and 18.13% columns are BoM's 0.5EY and 0.2EY). Fitted as BoM's own are, depth = e^(C0 + C1 ln T + ... + C6 (ln T)^6) with T in minutes, by least squares on ln(depth) weighted by each value's rounding. In tests at Brisbane and Alice Springs the fitted curves are within 0.75% of BoM's own coefficient curves from 5 minutes to 7 days (BoM's own coefficients are within 0.5% of its published depths); below 5 minutes they can differ by a few per cent. The digits differ from BoM's even where the curves agree. Also on the page with a copy button (tab separated, for the hydrology import sheet).
+- `IFD_coefficients.csv` instead, when BoM's own coefficients are pasted into Raindown (0.5EY and 0.2EY from the very frequent tables).
 
-The Bureau does not allow its site to be read automatically, so the BoM files and coefficients are saved from its page by hand: Raindown opens the page for the point, takes the dropped CSV files and the pasted coefficient tables, and only includes them for a point in the same BoM grid cell.
+The Bureau does not allow its site to be read automatically, so its own CSV files and coefficients are saved from its page by hand when wanted: Raindown opens the page for the point, takes the dropped CSV files and the pasted coefficient tables, and only includes them for a point in the same BoM grid cell.
 
 Live at **https://jamesblyth85-dev.github.io/toolbelt/raindown/** (inside the Toolbelt repo for now), and on the [PBG Civil Toolbelt](https://jamesblyth85-dev.github.io/toolbelt/).
 

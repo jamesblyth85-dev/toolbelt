@@ -8,7 +8,7 @@
   const IMG = 'https://spatial-img.information.qld.gov.au/arcgis/rest/services/TimeSeries/AerialOrtho_AllUsers/ImageServer';
   const AER = 'https://spatial-img.information.qld.gov.au/arcgis/rest/services/Basemaps/LatestStateProgram_AllUsers/ImageServer/tile/{z}/{y}/{x}';
   const OSM = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', NOMI = 'https://nominatim.openstreetmap.org/search';
-  const st = { place: null, busy: false, cache: new Map(), base: 'aer', sugg: [], sel: -1, seq: 0 };
+  const st = { place: null, busy: false, cache: new Map(), base: 'aer', sugg: [], sel: -1, seq: 0, bom: [], coef: null, coefCell: null };
   const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const fmt = (v, d) => (+v).toLocaleString('en-AU', { minimumFractionDigits: d, maximumFractionDigits: d });
   const llText = (lat, lon) => Math.abs(lat).toFixed(5) + '°S, ' + lon.toFixed(5) + '°E';
@@ -52,6 +52,8 @@
     rows.push(['From', { qld: 'Queensland address points', osm: 'OpenStreetMap (check the pin)', lot: 'the middle of the lot', typed: 'typed in', map: 'picked on the map' }[p.from] || '']);
     $('pt').innerHTML = '<dl class="kv">' + rows.map(r => '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>').join('') + '</dl>' + (ok ? '' : '<p class="note err">The ARR Data Hub covers Australia only: move the point onto Australia.</p>');
     $('dl').disabled = !ok || st.busy; $('res').innerHTML = ''; $('steps').innerHTML = ''; status('');
+    $('bomLink').href = C.bomPage(p.lat, p.lon); $('bomLink').classList.toggle('dis', !ok); bomList();
+    if (st.coef && st.coefCell == null) st.coefCell = C.bomCell(p.lat, p.lon); coefWhere();
   }
 
   // ---------------------------------------------------------------- search: Queensland address points as you type, lots, lat/long, OpenStreetMap for elsewhere
@@ -173,8 +175,8 @@
       }
       // 3. the summary's aerial, the files, the zip
       step('pack', 'Putting the download together'); const air = await aerial(p), when = new Date();
-      const F = C.files(H, A.raw, set, zips, p), sized = F.map(f => ({ name: f.name, size: typeof f.data === 'string' ? new TextEncoder().encode(f.data).length : f.data.length }));
-      const o = { H, set, place: p, zips, missing: miss, missingWhy: missWhy, relay: A.relay, when, made: MADE, aerial: air.img || null, aerialWhy: air.why || '', hubUrl, files: sized.concat([{ name: 'README.txt', size: null }, { name: 'Summary.html', size: null }]) };
+      const bomHere = st.bom.filter(f => sameCell(f, p)), coef = coefHere() ? st.coef : null, F = C.files(H, A.raw, set, zips, p, { bom: bomHere, coef }), sized = F.map(f => ({ name: f.name, size: typeof f.data === 'string' ? new TextEncoder().encode(f.data).length : f.data.length }));
+      const o = { H, set, place: p, coef, zips, missing: miss, missingWhy: missWhy, relay: A.relay, when, made: MADE, aerial: air.img || null, aerialWhy: air.why || '', hubUrl, files: sized.concat([{ name: 'README.txt', size: null }, { name: 'Summary.html', size: null }]) };
       const summary = S.html(o), readme = S.readme(o), root = 'Raindown ' + tidy(placeName(p)) + (set === 'all' ? ' - all rainfall' : ' - IFD');
       const list = [{ name: 'README.txt', data: readme }, { name: 'Summary.html', data: summary }].concat(F).map(f => Object.assign({}, f, { name: root + '/' + f.name }));
       const bytes = await C.zip(list, when), name = 'Raindown_' + tidy(placeName(p)).replace(/ /g, '_') + '_' + (set === 'all' ? 'all-rainfall' : 'IFD') + '.zip';
@@ -189,6 +191,7 @@
     const more = []; if (cc) more.push(cc + ' climate change adjusted IFD tables');
     if (o.set === 'all') { if (F.tp.code) more.push('temporal patterns ' + F.tp.code); if (F.L['Storm Initial Losses (mm)']) more.push('losses IL ' + F.L['Storm Initial Losses (mm)'] + ' mm, CL ' + F.L['Storm Continuing Losses (mm/h)'] + ' mm/h (rural)'); if (F.arf.Zone) more.push('ARF zone ' + F.arf.Zone); if (F.rr['River Name']) more.push(F.rr['River Name']); }
     if (more.length) h += '<p class="hint" style="margin:0 0 4px">Also: ' + esc(more.join(' · ')) + '.</p>';
+    const dr = o.files.filter(f => /^DRAINS\//.test(f.name)).map(f => f.name.slice(7)); if (dr.length) h += '<p class="hint" style="margin:0 0 4px">For DRAINS: ' + esc(dr.join(' · ')) + '.</p>';
     if (o.missing.length) h += '<p class="note"><b>Not included:</b> ' + esc(o.missing.map(k => C.LAYERS[k].name).join('; ')) + '. ' + esc(o.missingWhy) + '</p>';
     h += '<div class="acts"><button class="btn" type="button" id="openSum">Open the summary</button><button class="btn" type="button" id="again">Download again</button></div>';
     $('res').innerHTML = h;
@@ -209,6 +212,43 @@
     };
   }
   $('dl').addEventListener('click', () => download());
+
+  // ---------------------------------------------------------------- the BoM files and coefficients for DRAINS (saved from the Bureau's page by the user)
+  const sameCell = (f, p) => p && f.info.lat != null && C.bomCell(f.info.lat, f.info.lon) === C.bomCell(p.lat, p.lon);
+  function bomList() {
+    $('bomList').innerHTML = st.bom.map((f, i) => { const here = sameCell(f, st.place); return '<li class="' + (here ? 'ok' : 'warn') + '"><i>' + (here ? '✓' : '!') + '</i><span>' + esc(f.name) + ' <small>' + esc(f.info.title) + (here ? '' : st.place ? ': for ' + f.info.lat + ', ' + f.info.lon + ', another BoM grid cell, so not included' : '') + '</small></span><button type="button" data-i="' + i + '" title="Remove">✕</button></li>'; }).join('');
+  }
+  async function addBom(list) {
+    for (const f of list) {
+      if (!/\.csv$/i.test(f.name)) { status(f.name + ' is not a CSV file from the BoM page.', 'err'); continue; }
+      const bytes = new Uint8Array(await f.arrayBuffer()), info = C.bomCsv(new TextDecoder().decode(bytes));
+      if (!info) { status(f.name + ' is not a design rainfall CSV saved from the BoM page.', 'err'); continue; }
+      st.bom = st.bom.filter(b => b.name !== f.name).concat([{ name: f.name, bytes, info }]); status('');
+    }
+    bomList();
+  }
+  $('bomFiles').addEventListener('change', () => { addBom([...$('bomFiles').files]); $('bomFiles').value = ''; });
+  const drop = $('bomDrop');
+  ['dragenter', 'dragover'].forEach(k => drop.addEventListener(k, e => { e.preventDefault(); drop.classList.add('on'); }));
+  ['dragleave', 'drop'].forEach(k => drop.addEventListener(k, e => { e.preventDefault(); drop.classList.remove('on'); }));
+  drop.addEventListener('drop', e => addBom([...(e.dataTransfer && e.dataTransfer.files) || []]));
+  $('bomList').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) { st.bom.splice(+b.dataset.i, 1); bomList(); } });
+  // coefficients carry no place: they belong to the BoM grid cell of the point they were pasted for
+  const coefHere = () => !!st.coef && !!st.place && st.coefCell === C.bomCell(st.place.lat, st.place.lon);
+  function coefWhere() { const n = $('coefWhere'); if (n) n.hidden = !st.coef || !st.place || coefHere(); }
+  function coefShow() {
+    const P = C.parseCoefficients($('coefIn').value), T = C.coefficientTable(P); st.coef = P.full.length ? T : null; st.coefCell = st.place ? C.bomCell(st.place.lat, st.place.lon) : null;
+    if (!$('coefIn').value.trim()) { $('coefOut').innerHTML = ''; return; }
+    if (!P.full.length) { $('coefOut').innerHTML = '<p class="note err">No coefficient table found: copy the table from its header row (63.2% … 1%, or 12EY … 0.2EY) to the C6 row.</p>'; return; }
+    $('coefOut').innerHTML = '<div class="scroll"><table><tr>' + T.rows[0].map(h => '<th>' + esc(h) + '</th>').join('') + '</tr>' + T.rows.slice(1).map(r => '<tr>' + r.map((v, i) => '<td' + (i && !v ? ' class="miss"' : '') + '>' + esc(v) + '</td>').join('') + '</tr>').join('') + '</table></div>'
+      + (T.missing.length ? '<p class="note">Still missing: ' + esc(T.missing.join(', ')) + (T.missing.some(k => /EY/.test(k)) ? '. Paste the Very Frequent coefficients too: DRAINS takes 0.5EY and 0.2EY from them, not 50% and 20%.' : '.') + '</p>' : '')
+      + (P.notes.length ? '<p class="hint">' + esc(P.notes.join(' ')) + '</p>' : '')
+      + '<p class="note" id="coefWhere" hidden>These coefficients were pasted for another point (another BoM grid cell), so they are not included. Paste the ones for this point.</p>'
+      + '<div class="acts"><button class="btn" type="button" id="coefCopy">Copy for the sheet</button><span class="hint" id="coefMsg">Pastes into the red Coefficient cell; goes in the zip as DRAINS/IFD_coefficients.csv.</span></div>';
+    coefWhere();
+    $('coefCopy').onclick = async () => { try { await navigator.clipboard.writeText(T.tsv); $('coefMsg').textContent = 'Copied: paste it into the red Coefficient cell.'; } catch (e) { const ta = document.createElement('textarea'); ta.value = T.tsv; document.body.appendChild(ta); ta.select(); const okc = document.execCommand && document.execCommand('copy'); ta.remove(); $('coefMsg').textContent = okc ? 'Copied: paste it into the red Coefficient cell.' : 'The browser would not copy: the CSV is in the download.'; } };
+  }
+  $('coefIn').addEventListener('input', coefShow);
 
   // ---------------------------------------------------------------- a link with a place in it: ?lat=-27.47&lon=153.02 or ?q=address
   const u = new URLSearchParams(location.search);

@@ -5,7 +5,14 @@ ARR design rainfall for any address. Type an address, see it on the map, and dow
 - **IFD only**: every design rainfall (IFD) table the Data Hub has for the point (the default 2030 and 1961–1990 baselines, BoM 2016 and any regional tables), as depths and as intensities.
 - **All rainfall data**: the IFD tables plus the climate change adjusted IFD tables, the temporal patterns (point and areal zips), storm losses and climate change adjusted losses, the median and 10–90% pre-burst depths, ARF parameters, climate change factors and the river region.
 
-Every download also holds the Data Hub's own answer (the text file DRAINS imports), a README and a printable summary with the point on a map.
+Every download also holds the Data Hub's own answer, a README, a printable summary with the point on a map, and a **DRAINS** folder with the files DRAINS's hydrology import reads, named and laid out as it knows them:
+
+- `Storm_Losses.txt`: storm losses and median pre-burst in the ARR Data Hub layout DRAINS reads (all rainfall data).
+- `Temporal_Patterns.zip`: the point temporal patterns for the region (all rainfall data).
+- `2016_depths_<lat>_<lon>_ifds.csv` and `..._ifds_all.csv`: the BoM 2016 IFD depth files, exactly as saved from the Bureau's page.
+- `IFD_coefficients.csv`: the BoM coefficients C0 to C6 for 63.2%, 0.5EY, 0.2EY, 10%, 5%, 2% and 1% (0.5EY and 0.2EY from the very frequent design rainfalls), also copied tab separated for pasting into the hydrology import sheet.
+
+The Bureau does not allow its site to be read automatically, so the BoM files and coefficients are saved from its page by hand: Raindown opens the page for the point, takes the dropped CSV files and the pasted coefficient tables, and only includes them for a point in the same BoM grid cell.
 
 Live at **https://jamesblyth85-dev.github.io/toolbelt/raindown/** (inside the Toolbelt repo for now), and on the [PBG Civil Toolbelt](https://jamesblyth85-dev.github.io/toolbelt/).
 

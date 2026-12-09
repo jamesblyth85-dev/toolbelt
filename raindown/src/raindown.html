@@ -66,6 +66,16 @@
   @keyframes spin { to { transform:rotate(360deg); } }
   #steps li small { color:var(--mute); }
 
+  .opt-t { font-family:var(--narrow); font-size:12px; letter-spacing:0; text-transform:none; color:var(--mute); font-weight:400; }
+  .how { margin:4px 0 8px; padding-left:20px; font-size:13.5px; line-height:1.35; } .how li { margin:2px 0; }
+  #bomLink { font-weight:700; } #bomLink.dis { color:var(--mute); pointer-events:none; text-decoration:none; }
+  .drop { display:block; border:1.5px dashed #000; border-radius:6px; padding:9px; text-align:center; font-size:13.5px; cursor:pointer; background:#fafafa; }
+  .drop.on { background:#f6ece5; border-color:var(--acc); } .drop u { color:var(--acc); }
+  #bomList { list-style:none; margin:6px 0; padding:0; font-size:13px; } #bomList li { display:flex; gap:6px; align-items:baseline; } #bomList li i { font-style:normal; width:12px; }
+  #bomList li.ok i { color:var(--ok); } #bomList li.warn i { color:var(--acc); } #bomList button { margin-left:auto; border:0; background:none; cursor:pointer; color:var(--mute); font-size:13px; }
+  #coefIn { width:100%; margin-top:4px; padding:6px 8px; border:1.5px solid #000; border-radius:6px; font:12px/1.35 ui-monospace,Consolas,monospace; resize:vertical; }
+  #coefOut .scroll { overflow-x:auto; margin:6px 0 4px; border:1px solid #bbb; } #coefOut table { border-collapse:collapse; font-size:11.5px; } #coefOut th, #coefOut td { border:1px solid #bbb; padding:1px 4px; text-align:right; white-space:nowrap; } #coefOut th:first-child, #coefOut td:first-child { text-align:left; }
+  #coefOut th { background:#f1f1f1; } #coefOut td.miss { background:#fdf0ef; } #coefOut .acts { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
   #res table { width:100%; border-collapse:collapse; font-size:13px; margin:4px 0 6px; }
   #res th, #res td { border:1px solid #bbb; padding:2px 5px; text-align:left; } #res th { background:#f1f1f1; } #res td.n, #res th.n { text-align:right; }
   #res .acts { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
@@ -119,8 +129,21 @@
       <h2><span class="n">2</span>The point</h2>
       <div id="pt"><p class="empty">No point yet.</p></div>
     </section>
+    <section class="box" id="bomBox">
+      <h2><span class="n">3</span>BoM IFD for DRAINS <small class="opt-t">optional</small></h2>
+      <p class="hint" style="margin-top:0">DRAINS takes the Bureau's own IFD files and coefficients. The Bureau doesn't allow its site to be read automatically, so save them from its page and bring them here:</p>
+      <ol class="how">
+        <li><a id="bomLink" class="dis" target="_blank" rel="noopener">Open the BoM page for this point ↗</a></li>
+        <li>Press <i>Download</i> under the depths table (and <i>Download All depth design Csvs</i> for the all-designs file), then drop the CSV files here.</li>
+        <li>Open <i>Coefficients</i>, copy the table from its header row to C6 and paste it below. Then choose <i>Very Frequent</i> under Design Rainfalls, press <i>Update</i>, and paste its coefficients too (DRAINS takes 0.5EY and 0.2EY from it, not 50% and 20%).</li>
+      </ol>
+      <label class="drop" id="bomDrop">Drop the BoM CSV files here, or <u>choose them</u><input type="file" id="bomFiles" accept=".csv,text/csv" multiple hidden></label>
+      <ul id="bomList"></ul>
+      <textarea id="coefIn" rows="4" spellcheck="false" placeholder="Paste the BoM coefficient tables here (IFD and Very Frequent): the header row and C0 to C6"></textarea>
+      <div id="coefOut"></div>
+    </section>
     <section class="box">
-      <h2><span class="n">3</span>Download the rainfall</h2>
+      <h2><span class="n">4</span>Download the rainfall</h2>
       <label class="opt"><input type="radio" name="what" value="ifd" checked><span><b>IFD only</b><span>Every design rainfall (IFD) table the Data Hub has for the point: the default 2030 and 1961–1990 baselines, BoM 2016 and any regional tables. As depths and intensities.</span></span></label>
       <label class="opt"><input type="radio" name="what" value="all"><span><b>All rainfall data</b><span>The IFD tables plus the climate change adjusted IFD tables, temporal patterns (point and areal), storm losses, pre-burst depths, ARF parameters, climate change factors and the river region.</span></span></label>
       <button class="btn pri" id="dl" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download (.zip)</button>
@@ -130,7 +153,7 @@
     </section>
     <section class="box small">
       <h2>What's in the zip</h2>
-      <p class="hint" style="margin:0">The Data Hub's own answer (the text file DRAINS imports), every table as a CSV file, the temporal pattern zips (all rainfall data), a README and a printable summary with the point on a map.</p>
+      <p class="hint" style="margin:0">The Data Hub's own answer, every table as a CSV file, the temporal pattern zips (all rainfall data), a README, a printable summary with the point on a map, and a DRAINS folder: Storm_Losses.txt and Temporal_Patterns.zip (all rainfall data), the BoM IFD files and IFD_coefficients.csv (when added in step 3).</p>
     </section>
   </aside>
   <div class="mapbox">

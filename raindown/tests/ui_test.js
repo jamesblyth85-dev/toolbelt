@@ -131,5 +131,30 @@ function unzip(f, read) {
     eq(over, [], 'nothing runs off the side'); const order = await page.evaluate(() => [document.querySelector('.mapbox').getBoundingClientRect().top < document.querySelector('#side').getBoundingClientRect().top]); eq(order, [true], 'the map above the panel');
     const D = await download(page); ok(/\.zip$/.test(D.name), 'downloads on a phone'); eq(errs, [], 'no page errors'); await page.close(); }
 
+
+  // ======================================================================== H. DRAINS: the BoM files and coefficients brought from the BoM page; the files DRAINS reads
+  { where = 'H: '; console.log('H: the DRAINS folder');
+    hub({}); const { page, errs } = await open(browser, { query: '?lat=-27.588&lon=152.918&what=all' }), DR = FX + 'drains/', C = require(path.join(__dirname, '..', 'build', 'core.js'));
+    eq(await page.getAttribute('#bomLink', 'href'), 'https://www.bom.gov.au/water/designRainfalls/revised-ifd/?coordinate_type=dd&latitude=-27.5880&longitude=152.9180&sdmin=true&sdhr=true&sdday=true&user_label=&values=depths&update=&year=2016&design=ifds', 'the BoM page for the point, in a new tab');
+    eq(await page.getAttribute('#bomLink', 'target'), '_blank', 'opens in a new tab');
+    const bad = path.join(tmp, 'notes.csv'); fs.writeFileSync(bad, 'a,b\n1,2\n'); await page.setInputFiles('#bomFiles', [bad]); await page.waitForFunction(() => /BoM/.test(document.getElementById('status').textContent), null, { timeout: 5000 }).catch(() => {}); ok(/not a design rainfall CSV saved from the BoM page/.test(await page.textContent('#status')), 'a CSV that is not from the BoM page is refused');
+    await page.setInputFiles('#bomFiles', [DR + '2016_depths_-27.588_152.918_ifds.csv', DR + '2016_depths_-27.588_152.918_ifds_all.csv']);
+    await page.waitForFunction(() => document.querySelectorAll('#bomList li.ok').length === 2); eq(await page.$$eval('#bomList li', L => L.map(l => l.textContent.replace('✕', '').trim())), ['✓2016_depths_-27.588_152.918_ifds.csv IFD Design Rainfall Depth (mm)', '✓2016_depths_-27.588_152.918_ifds_all.csv All Design Rainfall Depth (mm)'], 'both BoM files, for this point');
+    const paste = fs.readFileSync(DR + 'coef_paste_bom.txt', 'utf8'); await page.fill('#coefIn', paste.split('\n\n')[0]);
+    ok(/Still missing: 0\.5EY, 0\.2EY\. Paste the Very Frequent coefficients too/.test(await page.textContent('#coefOut')), 'IFD coefficients alone: asks for the very frequent ones');
+    await page.fill('#coefIn', paste); const tab = await page.$$eval('#coefOut tr', L => L.map(r => [...r.cells].map(c => c.textContent)));
+    eq(tab[0], ['Coefficient', '63.2%', '0.5EY', '0.2EY', '10%', '5%', '2%', '1%'], 'the sheet\'s columns'); eq(tab[7], ['C6', '6.4865395e-05', '6.0978637e-05', '4.5674587e-05', '3.384893e-05', '2.1708191e-05', '9.9677322e-07', '-1.12e-05'], 'C6 as in the screenshot'); ok(!/Still missing/.test(await page.textContent('#coefOut')), 'nothing missing');
+    eq(await page.evaluate(() => window.__raindown.st.coef.tsv.split('\n')[1]), 'C0\t0.99807799\t1.2269951\t1.4533176\t1.5987947\t1.7367655\t1.8930259\t1.9973326', 'copied tab separated, for pasting into the sheet');
+    await page.click('#coefCopy'); await page.waitForTimeout(300); const cm = await page.textContent('#coefMsg'); ok(/Copied|would not copy: the CSV is in the download/.test(cm), 'copy button answers: ' + cm);
+    const D = await download(page); const Z = unzip(D.file, ['Storm_Losses.txt', 'IFD_coefficients.csv', '_ifds.csv', '_ifds_all.csv']), R = Z.names[0].split('/')[0] + '/DRAINS/';
+    eq(Z.names.filter(n => /\/DRAINS\//.test(n)).map(n => n.split('/DRAINS/')[1]), ['Storm_Losses.txt', 'Temporal_Patterns.zip', '2016_depths_-27.588_152.918_ifds.csv', '2016_depths_-27.588_152.918_ifds_all.csv', 'IFD_coefficients.csv'], 'the DRAINS folder');
+    const got = await page.evaluate(() => [...window.__raindown.st.cache.values()].pop().raw); eq(Z.text[R + 'Storm_Losses.txt'], C.drainsLosses(got, -27.588, 152.918), 'Storm_Losses.txt in the DRAINS layout'); ok(/\nLatitude,-27\.588000\nLongitude,152\.918000\n/.test(Z.text[R + 'Storm_Losses.txt']), 'for the point'); ok(/^Results - ARR Data Hub\n\[STARTTXT\]\n\nInput Data Information\n/.test(Z.text[R + 'Storm_Losses.txt']), 'starts as the example does');
+    eq(Z.sizes[R + 'Temporal_Patterns.zip'], ZP.length, 'Temporal_Patterns.zip is the point patterns zip as it came');
+    for (const f of ['2016_depths_-27.588_152.918_ifds.csv', '2016_depths_-27.588_152.918_ifds_all.csv']) eq(Z.text[R + f], fs.readFileSync(DR + f, 'latin1'), f + ': the BoM file byte for byte');
+    eq(Z.text[R + 'IFD_coefficients.csv'], C.coefficientTable(C.parseCoefficients(paste)).csv, 'IFD_coefficients.csv'); ok(/For DRAINS: Storm_Losses\.txt · Temporal_Patterns\.zip/.test(await page.textContent('#res')), 'the page says what is in the DRAINS folder');
+    // a point in another BoM grid cell: the BoM files and coefficients stay out
+    await page.evaluate(() => window.__raindown.setPlace({ lat: -27.47, lon: 153.03, from: 'map' })); ok(/another BoM grid cell, so not included/.test(await page.textContent('#bomList')), 'the files are flagged'); eq(await page.isVisible('#coefWhere'), true, 'and the coefficients');
+    await page.check('input[name=what][value=ifd]'); const D2 = await download(page); const Z2 = unzip(D2.file); eq(Z2.names.filter(n => /\/DRAINS\//.test(n)), [], 'IFD only for another point: no DRAINS files');
+    eq(errs, [], 'no page errors'); await page.close(); }
   console.log('RAINDOWN UI OK:', n, 'checks'); await browser.close(); await sim.close();
 })().catch(e => { console.error('RAINDOWN UI FAIL:', e.message.slice(0, 2000), (e.stack || '').split('\n').slice(1, 4).join(' | ')); process.exit(1); });

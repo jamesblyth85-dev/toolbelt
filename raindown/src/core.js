@@ -108,8 +108,8 @@
   const linesCsv = b => b.lines.map(l => l).join('\r\n') + '\r\n';   // the block's own lines: already comma separated
 
   // ---- the files for a download. H: the parsed answer; raw: the answer as received; set: 'ifd' | 'all'; zips: { point, areal } ({ name, bytes } or { error });
-  // place: { label, lat, lon, address, lotplan }. Returns [{ name, data (string | Uint8Array), store }] (paths inside the zip folder)
-  function files(H, raw, set, zips, place) {
+  // place: { label, lat, lon, address, lotplan }; drains: { bom: [{ name, bytes }], coef: coefficientTable() or null }. Returns [{ name, data (string | Uint8Array), store }] (paths inside the zip folder)
+  function files(H, raw, set, zips, place, drains) {
     const F = [], add = (name, data, store) => F.push({ name, data, store: !!store }), used = new Set(), uniq = n => { let k = n, i = 2; while (used.has(k.toLowerCase())) k = n.replace(/(\.\w+)$/, ' (' + i++ + ')$1'); used.add(k.toLowerCase()); return k; };
     const safe = s => String(s).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 90);
     add('ARR Data Hub ' + (+place.lat).toFixed(5) + ' ' + (+place.lon).toFixed(5) + '.txt', raw);   // the point as it was sent
@@ -131,7 +131,74 @@
       const known = new Set(['INPUTDATA', 'TP', 'ATP', 'LOSSES', 'CCADJLOSSES', 'LONGARF', 'SHORTARF', 'ARF', 'RIVREG'].concat(WRAPPERS));
       for (const b of H.blocks) if (!known.has(b.tag) && !b.wrapper && !isTable(b) && b.group !== 'CCF' && b.lines.length) add(uniq('Other/' + safe(prettyTag(b.tag)) + '.csv'), linesCsv(b));
     }
+    // DRAINS: the files its hydrology import reads, named and laid out as it knows them
+    if (set === 'all') { const sl = drainsLosses(raw, place.lat, place.lon); if (sl) add('DRAINS/Storm_Losses.txt', sl); const z = zips && zips.point; if (z && z.bytes) add('DRAINS/Temporal_Patterns.zip', z.bytes, true); }
+    for (const b of (drains && drains.bom) || []) add(uniq('DRAINS/' + safe(b.name)), b.bytes, false);
+    if (drains && drains.coef && drains.coef.missing.length < COEF_OUT.length) add('DRAINS/IFD_coefficients.csv', drains.coef.csv);
     return F;
+  }
+
+  // ---- DRAINS: the files its hydrology import takes, laid out exactly as the ones it is known to read
+  // the lines of a block as they came (from its [TAG] line to its [END_TAG] line, which may carry text after it)
+  function rawBlock(raw, tag) {
+    const L = String(raw || '').replace(/\r\n?/g, '\n').split('\n'), i = L.findIndex(l => l.trim() === '[' + tag + ']'); if (i < 0) return null;
+    const j = L.findIndex((l, k) => k > i && l.trim().startsWith('[END_' + tag + ']')); if (j < 0) return null;
+    return { lines: L.slice(i + 1, j), end: L[j].trim() };
+  }
+  // Storm_Losses.txt: the input point, the storm losses and the median pre-burst, as the Data Hub wrote them in the file DRAINS reads
+  // (no version line; pre-burst AEPs as whole numbers, from 60 minutes; the end of the pre-burst block as that file has it)
+  function drainsLosses(raw, lat, lon) {
+    const I = rawBlock(raw, 'INPUTDATA'), L = rawBlock(raw, 'LOSSES'), P = rawBlock(raw, 'PREBURST'); if (!L || !P) return null;
+    const ll = I ? I.lines.filter(l => /^(Latitude|Longitude),/.test(l.trim())).map(l => l.trim()) : [];
+    const input = ll.length === 2 ? ll : ['Latitude,' + (+lat).toFixed(6), 'Longitude,' + (+lon).toFixed(6)];
+    const loss = L.lines.map(l => l.trim()).filter(Boolean).map(l => /^Note,/.test(l) ? 'Note,' + clean(l.slice(5)) : l), pre = [];
+    let meta = false;
+    for (const l0 of P.lines) {
+      const l = l0.trim(); if (!l) continue;
+      if (l === '[PREBURST_META]') { meta = true; pre.push(l); continue; }
+      if (meta) { pre.push(/^Note,/.test(l) ? 'Note,' + clean(l.slice(5)) : l); continue; }
+      if (TABLE_HEAD.test(l)) { const c = l.split(','); pre.push([c[0]].concat(c.slice(1).map(v => String(+v))).join(',')); continue; }
+      const m = /^\s*([\d.]+)\s*\(/.exec(l); if (m && +m[1] < 60) continue; pre.push(l);
+    }
+    return ['Results - ARR Data Hub', '[STARTTXT]', '', 'Input Data Information', '[INPUTDATA]'].concat(input, ['[END_INPUTDATA]', '', 'Storm Losses', '[LOSSES]'], loss,
+      ['[END_LOSSES]', '', 'Median Preburst Depths and Ratios', '[PREBURST]'], pre, ['[END_PREBURST]From preburst class', '', '', '', '[ENDTXT]']).join('\n');
+  }
+  // the BoM 2016 design rainfall page for the point (the user downloads its CSV files and copies its coefficients there: the Bureau does not allow its site to be scraped)
+  const bomCell = (lat, lon) => [Math.floor(Math.abs(lat) / 0.025), Math.floor(Math.abs(lon) / 0.025)].join(',');
+  const bomPage = (lat, lon) => 'https://www.bom.gov.au/water/designRainfalls/revised-ifd/?coordinate_type=dd&latitude=' + (+lat).toFixed(4) + '&longitude=' + (+lon).toFixed(4) + '&sdmin=true&sdhr=true&sdday=true&user_label=&values=depths&update=&year=2016&design=ifds';
+  // a CSV saved from that page: what it is and where it is for
+  function bomCsv(text) {
+    const t = String(text || ''), L = t.replace(/\r\n?/g, '\n').split('\n');
+    if (!/^Copyright Commonwealth of Australia \d{4} Bureau of Meteorology/.test(L[0] || '')) return null;
+    const rc = L.find(l => /^Requested coordinate:/.test(l)), m = rc && /Latitude,(-?[\d.]+),Longitude,(-?[\d.]+)/.exec(rc), title = (L.find(l => /Design Rainfall (Depth|Intensity)/i.test(l)) || '').trim();
+    const head = L.find(l => /^Duration,Duration in min,/.test(l)) || '', cols = head.split(',').slice(2).filter(Boolean);
+    return { title, lat: m ? +m[1] : null, lon: m ? +m[2] : null, issued: ((L.find(l => /^Issued:/.test(l)) || '').split(',')[1] || '').trim(), cols, rows: L.filter(l => /^\d[\d.]* (min|hour)/.test(l)).length, depth: /Depth/i.test(title), all: /^All Design/i.test(title) };
+  }
+  // coefficient tables copied from the BoM page (IFD and very frequent, one paste or two): the C0 to C6 rows under each header of AEPs or EYs
+  const COEF_IFD = ['63.2%', '50%', '20%', '10%', '5%', '2%', '1%'], COEF_VF = ['12EY', '6EY', '4EY', '3EY', '2EY', '0.5EY', '0.2EY'], COEF_OUT = ['63.2%', '0.5EY', '0.2EY', '10%', '5%', '2%', '1%'];
+  const coefLabel = s => { const t = String(s).replace(/[#*\s]/g, '').toUpperCase(); let m = /^(\d+(?:\.\d+)?)%$/.exec(t); if (m) return (+m[1]) + '%'; m = /^(\d+(?:\.\d+)?)EY$/.exec(t); return m ? (+m[1]) + 'EY' : null; };
+  function parseCoefficients(text) {
+    const cols = {}, notes = []; let labels = null, block = 0, rowsHere = 0;
+    const split = l => l.split(/\t|,|\s{2,}|\s(?=[-+]?\d)/).map(x => x.trim()).filter(Boolean);
+    for (const raw of String(text || '').replace(/\r\n?/g, '\n').split('\n')) {
+      const c = split(raw); if (!c.length) continue;
+      const labs = c.map(coefLabel).filter(Boolean);
+      if (labs.length >= 3 && labs.length >= c.length - 1) { labels = labs; block++; rowsHere = 0; continue; }
+      const m = /^C([0-6])$/i.exec(c[0]); if (!m) continue;
+      const vals = c.slice(1).filter(v => /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(v)); if (!vals.length) continue;
+      if (+m[1] === 0 && rowsHere) { labels = null; block++; rowsHere = 0; }   // a second table without its header
+      if (!rowsHere && !labels) { if (!block) block = 1; labels = vals.length === 7 ? (block === 1 ? COEF_IFD : COEF_VF) : null; if (labels) notes.push('No header row: the ' + (block === 1 ? 'first' : 'second') + ' table is taken as ' + (block === 1 ? 'IFD (63.2% to 1%)' : 'very frequent (12EY to 0.2EY)') + '.'); }
+      if (!labels) continue; rowsHere++;
+      labels.forEach((lab, k) => { if (vals[k] != null) (cols[lab] = cols[lab] || [])[+m[1]] = vals[k]; });
+    }
+    const full = Object.keys(cols).filter(k => cols[k].filter(v => v != null).length === 7);
+    return { cols, full, notes };
+  }
+  // the block DRAINS's hydrology import takes: 63.2%, then 0.5EY and 0.2EY from the very frequent table (not 50% and 20%), then 10% to 1%
+  function coefficientTable(P) {
+    const missing = COEF_OUT.filter(k => !P.full.includes(k)), rows = [['Coefficient'].concat(COEF_OUT)];
+    for (let i = 0; i <= 6; i++) rows.push(['C' + i].concat(COEF_OUT.map(k => (P.cols[k] || [])[i] || '')));
+    return { rows, missing, csv: rows.map(r => r.join(',')).join('\r\n') + '\r\n', tsv: rows.map(r => r.join('\t')).join('\n') };
   }
 
   // ---- zip: deflated where the browser can (CompressionStream), stored otherwise and for files already compressed
@@ -205,6 +272,6 @@
     return [500000 + TM.k0 * TM.A * E, 10000000 + TM.k0 * TM.A * N, z];
   }
 
-  const api = { LAYERS, SETS, HUB, hubQuery, hubUrl, parseHub, clean, kv, find, has, missing, isTable, isPre, isIfd, prettyTag, ifdTable, ifdTables, preTable, depthAt, csv, ifdCsv, preCsv, files, crc32, zip, inAus, inQld, parseLatLon, parseLotPlan, addrWhere, addrKeep, zoneOf, tmFwd };
+  const api = { rawBlock, drainsLosses, bomCell, bomPage, bomCsv, parseCoefficients, coefficientTable, COEF_OUT, LAYERS, SETS, HUB, hubQuery, hubUrl, parseHub, clean, kv, find, has, missing, isTable, isPre, isIfd, prettyTag, ifdTable, ifdTables, preTable, depthAt, csv, ifdCsv, preCsv, files, crc32, zip, inAus, inQld, parseLatLon, parseLotPlan, addrWhere, addrKeep, zoneOf, tmFwd };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.RaindownCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

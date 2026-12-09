@@ -88,6 +88,15 @@
       if (ssp.length) { const hd = ssp[0].lines[0].split(','), years = ['2030', '2050', '2090']; out.push('<h3>Climate change factors (rainfall, under 1 hour)</h3>', T(['Scenario'].concat(years.map(y => '#' + y)), ssp.map(b => { const m = new Map(b.lines.slice(1).map(l => { const c = l.split(','); return [c[0].trim(), c[1]]; })); return [b.tag].concat(years.map(y => m.get(y) || '')); })),
         '<p class="cap">The factor for durations of ' + esc(hd[1] || '') + '; every duration, the loss factors and the temperature changes are in the download.' + (((C.find(H, 'CCF') || {}).meta || {}).Version ? ' Version ' + esc(C.find(H, 'CCF').meta.Version) + '.' : '') + '</p>'); }
     }
+    // DRAINS
+    const dr = o.files.filter(f => /^DRAINS\//.test(f.name)).map(f => f.name.slice(7));
+    out.push('<h2>For DRAINS</h2>', '<p>The DRAINS folder holds the files its hydrology import reads, named and laid out as it knows them.</p>', T(['File', 'For'], [
+      ['Storm_Losses.txt', dr.includes('Storm_Losses.txt') ? 'Storm losses and median pre-burst (ARR Data Hub file)' : 'not in this download' + (all ? ': the losses or pre-burst did not come' : ' (all rainfall data only)')],
+      ['Temporal_Patterns.zip', dr.includes('Temporal_Patterns.zip') ? 'The point temporal patterns for the region' : 'not in this download' + (all ? ': the patterns file did not come' : ' (all rainfall data only)')],
+      ...(dr.filter(n => /\.csv$/i.test(n) && n !== 'IFD_coefficients.csv').map(n => [n, 'BoM 2016 design rainfall depths, as saved from the Bureau\'s page'])),
+      ['IFD_coefficients.csv', dr.includes('IFD_coefficients.csv') ? 'BoM coefficients C0 to C6 for 63.2%, 0.5EY, 0.2EY, 10%, 5%, 2% and 1%' + (o.coef && o.coef.missing.length ? ' (missing: ' + o.coef.missing.join(', ') + ')' : '') : 'not in this download: paste the coefficients from the BoM page into Raindown']]));
+    if (!dr.some(n => /^2016_/.test(n))) out.push('<p class="cap">The BoM IFD files come from the Bureau\'s own page (its site may not be read automatically): <a href="' + esc(C.bomPage(p.lat, p.lon)) + '">the BoM design rainfall page for this point</a>.</p>');
+    if (o.coef && o.coef.missing.length < 7) out.push('<h3>IFD coefficients</h3>', T(o.coef.rows[0].map((h, i) => i ? '#' + h : h), o.coef.rows.slice(1), 'small'), '<p class="cap">Depth (mm) = e^(C0 + C1 ln T + C2 (ln T)² + … + C6 (ln T)⁶), T the duration in minutes. 0.5EY and 0.2EY are the very frequent design rainfall coefficients.</p>');
     // files and sources
     out.push('<h2>In the download</h2>', T(['File', '#Size'], o.files.map(f => [f.name, f.size == null ? '' : f.size >= 1024 ? n(f.size / 1024, 0) + ' kB' : f.size + ' B']), 'small'));
     const src = [['ARR Data Hub', 'Australian Rainfall and Runoff Data Hub' + (H.version ? ' ' + H.version : '') + ': ' + (all ? 'every rainfall layer' : 'the IFD layers') + ' for the point. The tables are © Commonwealth of Australia (Bureau of Meteorology and Geoscience Australia) under CC BY 4.0 where they are theirs; the enveloped, rebaselined and climate adjusted tables are the Data Hub\'s adaptations', o.hubUrl],
@@ -119,9 +128,11 @@
       [/^IFD\/Climate change adjusted\//, 'IFD tables adjusted for climate change: 2030, 2050 and 2090 under each SSP scenario.'], [/^Pre-burst\//, 'Pre-burst rainfall: depth (mm) and ratio to the burst depth, by duration and AEP.'],
       [/^Losses\//, 'Storm initial and continuing losses (rural values: not for direct use in urban areas).'], [/^Temporal patterns\//, 'The ARR temporal patterns for the region, as the Data Hub publishes them (zip of CSV files).'],
       [/^Climate change\//, 'Climate change factors for rainfall and losses, and the temperature changes, by SSP scenario and year.'], [/^ARF/, 'Areal reduction factor parameters for the region.'], [/^River region/, 'The river region (Australian river basins).'],
-      [/^Summary\.html$/, 'A printable summary: the place on a map, the key figures and the sources.'], [/^Other\//, 'Other blocks the Data Hub sent, as they came.']];
+      [/^Summary\.html$/, 'A printable summary: the place on a map, the key figures and the sources.'], [/^Other\//, 'Other blocks the Data Hub sent, as they came.'],
+      [/^DRAINS\//, 'For DRAINS: the files its hydrology import reads, named and laid out as it knows them. Storm_Losses.txt (storm losses and median pre-burst, ARR Data Hub layout), Temporal_Patterns.zip (the point temporal patterns), the BoM IFD depth CSV files as saved from the Bureau\'s page, and IFD_coefficients.csv (C0 to C6 for 63.2%, 0.5EY, 0.2EY, 10%, 5%, 2% and 1%, ready to paste into the hydrology import).']];
     const seen = new Set();
     for (const f of o.files) { const nt = notes.find(x => x[0].test(f.name)); const key = nt ? String(nt[0]) : f.name; if (nt && !seen.has(key)) { seen.add(key); say(''); say(wrap(nt[1])); } say('  ' + f.name); }
+    if (!o.files.some(f => /^DRAINS\/2016_/.test(f.name))) { say(''); say(wrap('BoM IFD files for DRAINS: the Bureau does not allow its site to be read automatically, so save them from its page: ' + C.bomPage(p.lat, p.lon) + ' (Download under the depths table; Coefficients for C0 to C6; Very Frequent for 0.5EY and 0.2EY), then add them in Raindown.')); }
     say(''); say('IFD CSV files: one row per duration (minutes and hours), one column per AEP. "depths (mm)" are the Data Hub\'s figures as given;'); say('"intensities (mm per h)" are those depths divided by the duration in hours.'); say('');
     say('SOURCES AND LICENCES'); say('');
     say(wrap('Australian Rainfall and Runoff Data Hub (https://data.arr-software.org/). Asked: ' + o.hubUrl)); say('');

@@ -50,6 +50,30 @@ let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; }, eq = (a, b, m) => { a
   const py = execFileSync('python3', ['-c', `import zipfile,sys,json; z=zipfile.ZipFile(sys.argv[1]); bad=z.testzip(); I=z.infolist(); print(json.dumps({"bad":bad,"n":len(I),"names":[i.filename for i in I][:3],"m":sorted(set(i.compress_type for i in I)),"date":I[0].date_time,"pz":z.read("Raindown test/Temporal patterns/Point_ECnorth.zip")[:2].decode("latin1"),"utf":z.read("Raindown test/Losses/Climate change adjusted losses.csv").decode("utf-8").split("\\r\\n")[1]}))`, zf]).toString();
   const Z = JSON.parse(py); eq(Z.bad, null, 'zip: every file reads back with the right CRC'); eq(Z.n, list.length, 'zip: every file'); eq(Z.names, ['Raindown test/README.txt', 'Raindown test/Summary.html', 'Raindown test/ARR Data Hub -27.46980 153.02510.txt'], 'zip: in order, in the folder');
   eq(Z.m, typeof CompressionStream !== 'undefined' ? [0, 8] : [0], 'zip: deflated (and the pattern zip stored)'); eq(Z.date, [2026, 12, 8, 14, 30, 0], 'zip: dated'); eq(Z.pz, 'PK', 'zip: the pattern zip inside, untouched'); eq(Z.utf, 'Scenario,ΔT (°C),Storm Initial Losses (mm),Storm Continuing Losses (mm/h)', 'zip: UTF-8 kept');
+
+  // DRAINS: Storm_Losses.txt as the file DRAINS reads; the coefficient block for the hydrology import; BoM files recognised
+  const DR = '/home/claude/tests/drains/', ex = fs.readFileSync(DR + 'Storm_Losses.txt', 'utf8');
+  eq(C.drainsLosses(ex, -27.588, 152.918), ex, 'DRAINS losses: the example file comes back byte for byte');
+  const cur = fs.readFileSync(FX + 'capture_real_rain_blocks.txt', 'utf8').replace('[STARTTXT]', 'Results - ARR Data Hub\nData Hub Version,2026v1\n[STARTTXT]\n\n\nInput Data Information\n[INPUTDATA]\nLatitude,-27.470000\nLongitude,153.030000\nCentroid_Used,True Centroid\n[END_INPUTDATA]\n');
+  const dl = C.drainsLosses(cur, -27.47, 153.03), dlL = dl.split('\n');
+  eq(dlL.slice(0, 14), ['Results - ARR Data Hub', '[STARTTXT]', '', 'Input Data Information', '[INPUTDATA]', 'Latitude,-27.470000', 'Longitude,153.030000', '[END_INPUTDATA]', '', 'Storm Losses', '[LOSSES]', 'ID,19671.0', 'Storm Initial Losses (mm),14.0', 'Storm Continuing Losses (mm/h),1.7'], 'DRAINS losses from today\'s answer: the example\'s layout (no version or centroid line)');
+  ok(dl.includes('\nMedian Preburst Depths and Ratios\n[PREBURST]\nmin (h)\\AEP(%),50,20,10,5,2,1\n60 (1.0),3.2 (0.066),'), 'pre-burst: whole-number AEPs, from 60 minutes');
+  ok(!/</.test(dl) && /Note,These losses are only for rural use and are NOT FOR DIRECT USE in urban areas\n/.test(dl), 'notes without HTML'); ok(/\n\[END_PREBURST\]From preburst class\n\n\n\n\[ENDTXT\]$/.test(dl), 'the example\'s ending, no newline after it');
+  eq(C.drainsLosses(fs.readFileSync(FX + 'capture_brisbane.txt', 'utf8'), -27.47, 153.03), null, 'nothing when the losses did not come');
+  const P = C.parseCoefficients(fs.readFileSync(DR + 'coef_paste_bom.txt', 'utf8')), CT = C.coefficientTable(P);
+  eq(CT.missing, [], 'every column found'); eq(CT.rows, [['Coefficient', '63.2%', '0.5EY', '0.2EY', '10%', '5%', '2%', '1%'],
+    ['C0', '0.99807799', '1.2269951', '1.4533176', '1.5987947', '1.7367655', '1.8930259', '1.9973326'], ['C1', '0.58705902', '0.5958246', '0.64798981', '0.69486201', '0.74537379', '0.82281464', '0.87548804'],
+    ['C2', '0.31180665', '0.30100635', '0.23949823', '0.18491045', '0.12629658', '0.035308972', '-0.025806405'], ['C3', '-0.1543252', '-0.14954413', '-0.1238692', '-0.10148177', '-0.077569321', '-0.039786708', '-0.014924322'],
+    ['C4', '0.027780185', '0.026795613', '0.021930844', '0.017804073', '0.013433258', '0.006363905', '0.001849986'], ['C5', '-0.00221167', '-0.002112496', '-0.001673635', '-0.001316514', '-0.000943304', '-0.000323885', '5.7411748e-05'],
+    ['C6', '6.4865395e-05', '6.0978637e-05', '4.5674587e-05', '3.384893e-05', '2.1708191e-05', '9.9677322e-07', '-1.12e-05']], 'the hydrology import block: 0.5EY and 0.2EY from the very frequent table');
+  eq(CT.csv.split('\r\n')[0], 'Coefficient,63.2%,0.5EY,0.2EY,10%,5%,2%,1%', 'CSV'); eq(CT.tsv.split('\n')[1].split('\t').length, 8, 'tab separated for pasting into a sheet');
+  const P2 = C.parseCoefficients(fs.readFileSync(DR + 'coef_paste_bom.txt', 'utf8').split('\n').filter(l => /^C\d/.test(l)).join('\n'));
+  eq(C.coefficientTable(P2).rows, CT.rows, 'only the C rows pasted: IFD first, very frequent second'); ok(P2.notes.length === 2, 'and says what it assumed');
+  const P3 = C.parseCoefficients(fs.readFileSync(DR + 'coef_paste_bom.txt', 'utf8').split('\n\n')[0]); eq(C.coefficientTable(P3).missing, ['0.5EY', '0.2EY'], 'IFD only: 0.5EY and 0.2EY missing, not filled from 50% and 20%');
+  eq(C.coefficientTable(P3).rows[1], ['C0', '0.99807799', '', '', '1.5987947', '1.7367655', '1.8930259', '1.9973326'], 'left empty');
+  const b1 = C.bomCsv(fs.readFileSync(DR + '2016_depths_-27.588_152.918_ifds.csv', 'utf8')), b2 = C.bomCsv(fs.readFileSync(DR + '2016_depths_-27.588_152.918_ifds_all.csv', 'utf8'));
+  eq([b1.title, b1.lat, b1.lon, b1.rows, b1.all, b2.title, b2.all, b2.cols.length], ['IFD Design Rainfall Depth (mm)', -27.588, 152.918, 29, false, 'All Design Rainfall Depth (mm)', true, 18], 'BoM files recognised'); eq(C.bomCsv('Duration,1,2'), null, 'not a BoM file');
+  eq(C.bomPage(-27.588, 152.918), 'https://www.bom.gov.au/water/designRainfalls/revised-ifd/?coordinate_type=dd&latitude=-27.5880&longitude=152.9180&sdmin=true&sdhr=true&sdday=true&user_label=&values=depths&update=&year=2016&design=ifds', 'the BoM page for the point');
   // places
   eq(C.parseLatLon('-27.4698, 153.0251'), [-27.4698, 153.0251], 'lat, lon'); eq(C.parseLatLon('153.0251 -27.4698'), [-27.4698, 153.0251], 'lon lat'); eq(C.parseLatLon('27.4698 S 153.0251 E'), [-27.4698, 153.0251], 'S and E'); eq(C.parseLatLon('27.4698, 153.0251'), [-27.4698, 153.0251], 'south assumed'); eq(C.parseLatLon('51.5, -0.12'), null, 'not Australia'); eq(C.parseLatLon('12 Smith St'), null, 'an address');
   eq(C.parseLotPlan('Lot 3 RP12345'), '3RP12345', 'lot on plan'); eq(C.parseLotPlan('3 on SP 200455'), '3SP200455', 'lot on plan, spaced'); eq(C.parseLotPlan('12 Smith St'), null, 'not a lot');

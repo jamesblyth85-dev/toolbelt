@@ -25,6 +25,7 @@ async function open(browser, opt) {
     if (u.hostname === 'nominatim.openstreetmap.org') { log.nomi.push(u.search); const hit = /collins/i.test(u.searchParams.get('q')); return r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(hit ? [{ lat: '-37.8152', lon: '144.9686', display_name: '100, Collins Street, Melbourne, Victoria, 3000, Australia' }] : []) }); }
     return r.abort();
   });
+  if (!(opt && opt.locked)) await page.addInitScript(() => { try { sessionStorage.setItem('raindown.open', '1'); } catch (e) {} });   // past the password screen (scenario I tests it)
   await page.goto(PAGE + ((opt && opt.query) || '')); await page.waitForFunction(() => window.__raindown && document.querySelector('.leaflet-container')); await page.waitForTimeout(200);
   return { page, errs };
 }
@@ -157,6 +158,24 @@ function unzip(f, read) {
     // a point in another BoM grid cell: the BoM files and coefficients stay out
     await page.evaluate(() => window.__raindown.setPlace({ lat: -27.47, lon: 153.03, from: 'map' })); ok(/another BoM grid cell, so not included/.test(await page.textContent('#bomList')), 'the files are flagged'); eq(await page.isVisible('#coefWhere'), true, 'and the coefficients');
     await page.check('input[name=what][value=ifd]'); const D2 = await download(page); const Z2 = unzip(D2.file); eq(Z2.names.filter(n => /\/DRAINS\//.test(n)).map(n => n.split('/DRAINS/')[1]), ['IFD_coefficients_fitted.csv'], 'IFD only for another point: not the pasted BoM files or coefficients, the fitted ones');
+    eq(errs, [], 'no page errors'); await page.close(); }
+
+  // ======================================================================== I. the password screen
+  if (!process.env.RAINDOWN_PW) console.log('I: skipped: set RAINDOWN_PW to the password to test the password screen');
+  else { const PW = process.env.RAINDOWN_PW; where = 'I: '; console.log('I: the password screen');
+    hub({}); const { page, errs } = await open(browser, { locked: true, query: '?lat=-27.4698&lon=153.0251' });
+    const look = () => page.evaluate(() => ({ locked: document.documentElement.classList.contains('locked'), gate: getComputedStyle(document.getElementById('gate')).display, bg: getComputedStyle(document.getElementById('gate')).backgroundColor,
+      header: getComputedStyle(document.querySelector('header')).visibility, map: getComputedStyle(document.querySelector('.mapbox')).visibility, focus: document.activeElement && document.activeElement.id }));
+    eq(await look(), { locked: true, gate: 'flex', bg: 'rgb(0, 0, 0)', header: 'hidden', map: 'hidden', focus: 'gateP' }, 'a black screen with only the password box, ready to type');
+    const box = await page.$eval('#gateF', f => { const r = f.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }), vp = page.viewportSize(); ok(Math.abs(box[0] - vp.width / 2) < 2 && Math.abs(box[1] - vp.height / 2) < 2, 'the box in the centre: ' + box);
+    eq(await page.getAttribute('#gateP', 'type'), 'password', 'what is typed is hidden'); ok(!(await page.content()).includes(PW), 'the password is not in the page');
+    await page.fill('#gateP', '1234'); await page.press('#gateP', 'Enter'); eq(await page.textContent('#gateM'), 'Wrong password', 'a wrong password is refused'); eq((await look()).locked, true, 'and the screen stays shut'); eq(await page.inputValue('#gateP'), '', 'the box is cleared');
+    await page.fill('#gateP', PW); await page.press('#gateP', 'Enter'); const L = await look(); eq([L.locked, L.gate, L.header, L.map], [false, 'none', 'visible', 'visible'], 'the right one opens Raindown');
+    eq((await pt(page)).Latitude, '-27.46980', 'with the page working behind it'); await page.click('#dl'); await page.waitForFunction(() => !window.__raindown.st.busy && document.querySelector('#steps li.ok'), null, { timeout: 60000 }); ok(true, 'downloads once open');
+    await page.reload(); await page.waitForFunction(() => window.__raindown); eq((await look()).locked, false, 'a reload in the same tab stays open');
+    const { page: p2 } = await open(browser, { locked: true }); eq(await p2.evaluate(() => document.documentElement.classList.contains('locked')), true, 'a new tab asks again'); await p2.close();
+    const { page: p3 } = await open(browser, { locked: true, viewport: { width: 390, height: 844 } }); const b3 = await p3.$eval('#gateF', f => { const r = f.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }); ok(b3[0] >= 0 && b3[1] <= 390, 'fits a phone: ' + b3);
+    await p3.fill('#gateP', ' ' + PW + ' '); await p3.click('#gate button'); eq(await p3.evaluate(() => document.documentElement.classList.contains('locked')), false, 'the Enter button works, spaces ignored'); await p3.close();
     eq(errs, [], 'no page errors'); await page.close(); }
   console.log('RAINDOWN UI OK:', n, 'checks'); await browser.close(); await sim.close();
 })().catch(e => { console.error('RAINDOWN UI FAIL:', e.message.slice(0, 2000), (e.stack || '').split('\n').slice(1, 4).join(' | ')); process.exit(1); });

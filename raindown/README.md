@@ -17,6 +17,10 @@ The Bureau does not allow its site to be read automatically, so its own CSV file
 
 Live at **https://jamesblyth85-dev.github.io/toolbelt/raindown/** (inside the Toolbelt repo for now), and on the [PBG Civil Toolbelt](https://jamesblyth85-dev.github.io/toolbelt/).
 
+## Password screen
+
+Raindown opens on a black screen asking for a password (ask James for it). Once given, it stays open in that browser tab until the tab is closed. This keeps casual visitors out; it is not security: the page and its code are public, so anything needing real protection belongs behind a login (for example on PBG's own server). The page holds only a hash of the password; to change it, put the FNV-1a hash of the new password in `GATE` in `src/build.py` and rebuild.
+
 ## Finding the site
 
 - A Queensland street address (suggestions as you type, from the State's address points) or a lot on plan (`Lot 3 RP12345`).

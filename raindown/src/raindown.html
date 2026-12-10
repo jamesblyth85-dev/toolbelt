@@ -3,6 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script>/* the password screen: shut until the password is given (remembered for this tab only) */ (function (d) { var o = false; try { o = sessionStorage.getItem('raindown.open') === '1'; } catch (e) {} if (!o) d.classList.add('locked'); })(document.documentElement);</script>
+<style>
+  html.locked, html.locked body { background:#000 !important; }
+  html.locked body > :not(#gate) { visibility:hidden !important; }
+  #gate { display:none; }
+  html.locked #gate { display:flex; position:fixed; inset:0; z-index:2147483647; background:#000; align-items:center; justify-content:center; padding:16px; }
+  #gate form { display:flex; flex-direction:column; gap:8px; width:260px; max-width:100%; padding:18px; border:1px solid #444; border-radius:8px; background:#111; color:#eee; font:15px/1.3 Arial, Helvetica, sans-serif; }
+  #gate label { font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:#aaa; }
+  #gate .row { display:flex; gap:6px; }
+  #gate input { flex:1; min-width:0; padding:8px 10px; border:1px solid #555; border-radius:6px; background:#000; color:#fff; font:inherit; font-size:18px; letter-spacing:.2em; }
+  #gate input:focus { outline:2px solid #a4532c; outline-offset:1px; border-color:#a4532c; }
+  #gate button { padding:8px 14px; border:1px solid #555; border-radius:6px; background:#222; color:#fff; font:inherit; cursor:pointer; }
+  #gate button:hover { background:#333; }
+  #gate p { margin:0; min-height:1.2em; font-size:13px; color:#ff8a80; }
+  #gate form.shake { animation:gateShake .32s; }
+  @keyframes gateShake { 20%, 60% { transform:translateX(-7px); } 40%, 80% { transform:translateX(7px); } }
+</style>
 <title>Raindown – ARR design rainfall for any address</title>
 <meta name="description" content="Type an address, see it on the map, and download the ARR Data Hub's design rainfall for the site: the IFD tables, or every rainfall layer.">
 <link rel="icon" href="data:image/svg+xml,__MARK_URI__">
@@ -110,6 +127,24 @@
 </style>
 </head>
 <body>
+<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gateL">
+  <form id="gateF" autocomplete="off" novalidate>
+    <label id="gateL" for="gateP">Password</label>
+    <div class="row"><input id="gateP" type="password" inputmode="numeric" autocomplete="off" aria-describedby="gateM"><button type="submit">Enter</button></div>
+    <p id="gateM" role="alert"></p>
+  </form>
+</div>
+<script>(function () {
+  // keeps casual visitors out; it is not security: the page and its code are public. The password itself is not in the page, only its FNV-1a hash
+  var H = '__GATE__', d = document.documentElement, f = document.getElementById('gateF'), p = document.getElementById('gateP'), m = document.getElementById('gateM');
+  function h(s) { var x = 0x811c9dc5; for (var i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 0x01000193) >>> 0; } return ('0000000' + x.toString(16)).slice(-8); }
+  if (d.classList.contains('locked')) setTimeout(function () { p.focus(); }, 0);
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (h(p.value.trim()) === H) { try { sessionStorage.setItem('raindown.open', '1'); } catch (x) {} d.classList.remove('locked'); m.textContent = ''; p.value = ''; window.dispatchEvent(new Event('resize')); return; }
+    m.textContent = 'Wrong password'; p.value = ''; f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake'); p.focus();
+  });
+})();</script>
 <header>
   <div class="tbox"><h1>__MARK__<span><b>Rain</b><span class="lt">down</span></span></h1></div>
   <div class="sbox">ARR design rainfall for any address: the IFD tables, or every rainfall layer the ARR Data Hub has, in one download.</div>

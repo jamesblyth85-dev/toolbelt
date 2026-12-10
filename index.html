@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="en-AU">
+<html lang="en-AU" class="locked">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
 <title>PBG Civil Toolbelt</title>
 <meta name="description" content="PBG Civil Toolbelt: the Pitch Black Group civil engineering tools in one place. Groundwork, Sandpit, Griddy, Pitboss and Crosscut, all running in your web browser.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2212%22 fill=%22%23a4532c%22/%3E%3Cg fill=%22none%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M18 19.5H46M32 19.5V46%22 stroke=%22%23f6ead2%22 stroke-width=%2215.2%22/%3E%3Cpath d=%22M18 19.5H46M32 19.5V46%22 stroke=%22%23a4532c%22 stroke-width=%229.6%22/%3E%3Cpath d=%22M18 19.5H46M32 19.5V46%22 stroke=%22%23f6ead2%22 stroke-width=%223.2%22/%3E%3C/g%3E%3C/svg%3E">
@@ -97,8 +98,56 @@
   }
   @media (prefers-reduced-motion:reduce) { .tool { transition:none; } .tool:hover, .tool:focus-within { transform:none; } }
 </style>
+<style>
+  /* password gate: a black screen with the prompt in the centre until the password is entered */
+  #gate { display:none; }
+  html.locked, html.locked body { background:#000; }
+  html.locked body > *:not(#gate) { display:none !important; }
+  html.locked #gate { display:flex; position:fixed; inset:0; z-index:100; background:#000; align-items:center; justify-content:center; padding:20px; }
+  #gate form { width:100%; max-width:300px; background:#fff; border:1.5px solid #fff; border-radius:6px; padding:20px 20px 18px; display:flex; flex-direction:column; gap:10px; font-family:"Arial Narrow","Liberation Sans Narrow","Roboto Condensed",Arial,Helvetica,sans-serif; color:#000; }
+  #gate label { font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; }
+  #gate input { width:100%; box-sizing:border-box; font:20px/1.2 inherit; font-family:inherit; letter-spacing:.3em; text-align:center; padding:9px 10px; border:1.5px solid #000; border-radius:6px; outline:none; }
+  #gate input:focus { box-shadow:0 0 0 3px rgba(0,0,0,.18); }
+  #gate button { font-family:inherit; font-size:15px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#fff; background:#000; border:1.5px solid #000; border-radius:6px; padding:9px 12px; cursor:pointer; }
+  #gate button:hover { background:#333; }
+  #gateMsg { min-height:1.2em; margin:0; font-size:13px; color:#b00020; text-align:center; }
+  #gate form.shake { animation:gateShake .35s; }
+  @keyframes gateShake { 20%,60% { transform:translateX(-7px); } 40%,80% { transform:translateX(7px); } }
+  @media (prefers-reduced-motion:reduce) { #gate form.shake { animation:none; } }
+</style>
+<script>
+  /* Stay unlocked for the rest of this browser tab, so coming back from a tool does not ask again */
+  try { if (sessionStorage.getItem('pbgToolbeltOpen') === '1') document.documentElement.classList.remove('locked'); } catch (e) {}
+</script>
 </head>
 <body>
+<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gateLabel">
+  <form id="gateForm" autocomplete="off">
+    <label id="gateLabel" for="gatePw">Password</label>
+    <input id="gatePw" type="password" inputmode="numeric" autocomplete="off" aria-describedby="gateMsg">
+    <button type="submit">Enter</button>
+    <p id="gateMsg" role="alert"></p>
+  </form>
+</div>
+<script>
+(function () {
+  var form = document.getElementById('gateForm'), pw = document.getElementById('gatePw'), msg = document.getElementById('gateMsg');
+  function hash(s) { var h = 0x811c9dc5; s = unescape(encodeURIComponent(s)); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return ('0000000' + h.toString(16)).slice(-8); }
+  if (document.documentElement.classList.contains('locked')) setTimeout(function () { pw.focus(); }, 0);
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (hash('pbg-toolbelt:' + pw.value.trim()) === 'f32e2c44') {
+      try { sessionStorage.setItem('pbgToolbeltOpen', '1'); } catch (err) {}
+      document.documentElement.classList.remove('locked');
+      msg.textContent = ''; pw.value = '';
+    } else {
+      msg.textContent = 'Incorrect password';
+      pw.value = ''; pw.focus();
+      form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');
+    }
+  });
+})();
+</script>
 <header>
   <div class="titles">
     <div class="tbox">

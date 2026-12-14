@@ -11,7 +11,7 @@ function route(u, log) {
     const samples = []; for (let t = 0; t < L - 1e-9; t += sd) samples.push({ location: { x: a[0] + (b[0] - a[0]) * t / L, y: a[1] + (b[1] - a[1]) * t / L, spatialReference: { wkid: log.wkid } }, locationId: 0, value: ground(t).toFixed(3), rasterId: 77, resolution: 1 });
     return { body: JSON.stringify({ samples }) };
   }
-  if (u.hostname === 'spatial-img.information.qld.gov.au' && /query/.test(u.pathname)) return { body: JSON.stringify({ features: [{ attributes: { name: 'Brisbane_2019', year: 2019, title: 'Brisbane LiDAR 2019' } }] }) };
+  if (u.hostname === 'spatial-img.information.qld.gov.au' && /query/.test(u.pathname)) return { body: JSON.stringify({ features: [{ attributes: { name: 'Brisbane_2019_Prj', year: 2019, title: 'Queensland LiDAR Data - Brisbane 2019 Project', res_value: 1 } }] }) };
   if (u.hostname === 'spatial-gis.information.qld.gov.au' && /\/120\/query/.test(u.pathname)) {
     const sr = u.searchParams.get('outSR'), ring = LOT.map(([la, lo]) => sr === '4326' ? [lo, la] : C.tmFwd(la, lo, 56).slice(0, 2));
     return { body: JSON.stringify({ features: [{ attributes: { lotplan: '12RP34567', locality: 'Testville' }, geometry: { rings: [ring] } }] }) };

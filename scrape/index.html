@@ -1718,8 +1718,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
       const sm = (j.samples || []).map(s => ({ ch: Math.hypot(s.location.x - A[0], s.location.y - A[1]), rl: parseFloat(s.value), raster: s.rasterId, res: s.resolution })).filter(s => isFinite(s.rl) && s.rl > -100 && s.ch <= len + sd + 1e-6).sort((p, q) => p.ch - q.ch);
       if (sm.length < 2) throw new Error('no levels came back for the line');
       const f = PR.levelFn(sm), pts = sm.filter(s => s.ch < len - 1e-6).map(s => ({ ch: +s.ch.toFixed(3), rl: +s.rl.toFixed(3) })); pts.push({ ch: +len.toFixed(3), rl: +f(len).toFixed(3) });
-      const raster = sm[Math.floor(sm.length / 2)].raster, res = sm[Math.floor(sm.length / 2)].res;
-      let survey = ''; try { const s2 = await getJSON(DEM + '/query', { objectIds: String(raster), outFields: 'name,year,title,res_value', returnGeometry: 'false', f: 'json' }, 12000); const at = ((s2.features || [])[0] || {}).attributes || {}; survey = (at.title || at.name || '') + (at.year ? ' (' + at.year + ')' : ''); } catch (e) { /* the survey name is a nicety */ }
+      const raster = sm[Math.floor(sm.length / 2)].raster;
+      let survey = '', cell = null; try { const s2 = await getJSON(DEM + '/query', { objectIds: String(raster), outFields: 'name,year,title,res_value', returnGeometry: 'false', f: 'json' }, 12000); const at = ((s2.features || [])[0] || {}).attributes || {}, tt = at.title || at.name || ''; survey = tt + (at.year && tt.indexOf(String(at.year)) < 0 ? ' (' + at.year + ')' : ''); if (at.res_value > 0) cell = +at.res_value; } catch (e) { /* the survey name is a nicety */ }
       // the lot at the end of the line, and where the line enters it
       let bnd = null, lot = '', lotRing = null, bndLL = null;
       try {
@@ -1729,7 +1729,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         const f2 = (q2.features || [])[0]; if (f2 && f2.geometry) lotRing = f2.geometry.rings.map(r => r.map(c => [c[1], c[0]]));
       } catch (e) { /* no boundary: the user can type it */ }
       if (my !== LN.seq) return;
-      P.ground = { pts, from: 'LiDAR', survey, res, len, line: { a: [a.lat, a.lng], b: [b.lat, b.lng] }, lot, bnd, bndLL, lotRing };
+      P.ground = { pts, from: 'LiDAR', survey, res: cell, len, line: { a: [a.lat, a.lng], b: [b.lat, b.lng] }, lot, bnd, bndLL, lotRing };
       if (bnd != null) { P.bnd = +bnd.toFixed(2); $('bnd').value = P.bnd; }
       groundInfo(); drawLine(); drawPts(); later();
       $('lineMsg').textContent = 'Line ' + fmt(len, 2) + ' m. Drag either end to move it.';

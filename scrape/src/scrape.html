@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+__GATE_HEAD__
+<title>Scrape – driveway and ramp profile checker</title>
+<meta name="description" content="Check a driveway or car park ramp long section: grades, changes of grade and the B99 or B85 car's ground clearance (AS/NZS 2890.1, Brisbane City Council), with the ground levels from the State's LiDAR.">
+<link rel="icon" href="data:image/svg+xml,__MARK_URI__">
+<style>__LEAFLET_CSS__</style>
+<style>
+__BASE_CSS__
+  .proj { display:grid; grid-template-columns:2fr 1fr 1fr; gap:8px; margin-bottom:10px; }
+  .rules { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:8px 12px; }
+  .rules .wide { grid-column:span 2; }
+  #pts td .in { width:84px; } #pts td.nt .in { width:140px; } #pts td.g, #pts td.dg { font-variant-numeric:tabular-nums; }
+  #pts td.bad { color:var(--err); font-weight:700; } #pts td.okc { color:var(--ok); }
+  #pts tr.bnd td { background:#f6f6f6; color:var(--mute); font-style:italic; }
+  .sum { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:8px; margin-bottom:10px; }
+  .sum div { border:1.5px solid #000; border-radius:6px; padding:6px 9px; background:#fff; } .sum small { display:block; color:var(--mute); font-size:12px; } .sum b { font-size:17px; display:block; }
+  .sum div.bad { border-color:var(--err); background:#fdf0ef; } .sum div.good { border-color:var(--ok); background:#eef6ee; }
+  #ls svg, #trace svg { width:100%; height:auto; display:block; }
+  .drivebar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:6px 0; } .drivebar input[type=range] { flex:1; min-width:200px; accent-color:#a4532c; }
+  .drivebar .now { font-size:13px; min-width:260px; }
+  ul.fails { margin:6px 0 0; padding-left:18px; font-size:13.5px; } ul.fails li { margin:2px 0; } ul.fails li.e { color:var(--err); }
+  .pathline { stroke:#a4532c; } .lmark { background:#000; color:#fff; border-radius:50%; width:22px; height:22px; display:grid; place-items:center; font:700 12px/1 Arial, sans-serif; border:2px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,.4); }
+  .drawing .leaflet-container { cursor:crosshair; }
+  #vehBox[hidden] { display:none; }
+  @media (max-width:900px) { .rules, .sum { grid-template-columns:repeat(2, minmax(0,1fr)); } .proj { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+__GATE_BODY__
+<header>
+  <div class="tbox"><h1>__MARK__<span><b>Scr</b><span class="lt">ape</span></span></h1></div>
+  <div class="sbox">Driveway and ramp long sections: the grades, the changes of grade and whether the design car scrapes, to AS/NZS 2890.1 or Brisbane City Council's rules.</div>
+  <a class="tb" href="https://jamesblyth85-dev.github.io/toolbelt/" title="All the PBG civil tools">PBG Civil Toolbelt</a>
+</header>
+<div class="wrap">
+  <aside id="side">
+__SIDE__
+  </aside>
+  <main id="main">
+    <section class="box">
+      <h2><span class="n">3</span>Design profile<span class="r"><button class="btn sm" type="button" id="open">Open…</button><input type="file" id="openFile" accept=".json,application/json" hidden><button class="btn sm" type="button" id="save">Save</button></span></h2>
+      <div class="proj">
+        <label class="field"><span>Project</span><input class="in" id="pName" placeholder="Project or site name"></label>
+        <label class="field"><span>Job no.</span><input class="in" id="pJob"></label>
+        <label class="field"><span>Prepared by</span><input class="in" id="pBy"></label>
+      </div>
+      <div class="rules">
+        <label class="field wide"><span>Rules</span><select class="in" id="rule"></select></label>
+        <label class="field"><span>Design car</span><select class="in" id="veh"><option value="B99">B99 car</option><option value="B85">B85 car</option><option value="custom">Custom</option></select></label>
+        <label class="field"><span>Property boundary at ch (m)</span><input class="in num" id="bnd" type="number" step="0.01" placeholder="none"></label>
+        <label class="field"><span>Max grade inside (%)</span><input class="in num" data-r="maxIn" type="number" step="0.1"></label>
+        <label class="field"><span>Max grade outside (%)</span><input class="in num" data-r="maxOut" type="number" step="0.1" placeholder="no check"></label>
+        <label class="field"><span>Max change at a crest (%)</span><input class="in num" data-r="summit" type="number" step="0.1"></label>
+        <label class="field"><span>Max change at a dip (%)</span><input class="in num" data-r="sag" type="number" step="0.1"></label>
+        <label class="field"><span>First 6 m inside (%)</span><input class="in num" data-r="first6" type="number" step="0.1" placeholder="no check"></label>
+        <label class="field"><span>Long ramps: over (m)</span><input class="in num" data-r="longLen" type="number" step="1" placeholder="no check"></label>
+        <label class="field"><span>…no steeper than (%)</span><input class="in num" data-r="maxLong" type="number" step="0.1" placeholder="no check"></label>
+        <label class="field"><span>Shortest grade between changes (m)</span><input class="in num" data-r="minSeg" type="number" step="0.1" placeholder="no check"></label>
+      </div>
+      <p class="hint" id="ruleSrc"></p>
+      <div class="rules" id="vehBox" hidden style="margin-top:6px">
+        <label class="field"><span>Wheelbase (m)</span><input class="in num" data-v="wb" type="number" step="0.01"></label>
+        <label class="field"><span>Front overhang (m)</span><input class="in num" data-v="fo" type="number" step="0.01"></label>
+        <label class="field"><span>Rear overhang (m)</span><input class="in num" data-v="ro" type="number" step="0.01"></label>
+        <label class="field"><span>Under the body (mm)</span><input class="in num" data-v="c" type="number" step="1"></label>
+        <label class="field"><span>Approach angle (°)</span><input class="in num" data-v="af" type="number" step="0.5"></label>
+        <label class="field"><span>Departure angle (°)</span><input class="in num" data-v="ar" type="number" step="0.5"></label>
+      </div>
+      <div class="scroll" style="margin-top:10px"><table class="t" id="pts"></table></div>
+      <div class="acts">
+        <button class="btn" type="button" id="addPt">+ Add a point</button>
+        <span class="row" style="gap:4px;align-items:center"><input class="in num" id="addLen" type="number" step="0.1" placeholder="length m" style="width:90px"><input class="in num" id="addG" type="number" step="0.1" placeholder="grade %" style="width:90px"><button class="btn" type="button" id="addSeg">+ Add by grade</button></span>
+        <button class="btn" type="button" id="pastePts">Paste points…</button>
+        <button class="btn" type="button" id="fromGround">Start from the ground</button>
+        <button class="btn pri" type="button" id="fix">Add transitions where needed</button>
+      </div>
+      <p class="hint" id="ptsMsg">Chainage runs from the road (0 at the start of the line) into the property; levels in metres. A grade change too big for the rules becomes a run of transitions, each one change no bigger than the limit.</p>
+    </section>
+    <section class="box">
+      <h2><span class="n">4</span>Check<span class="r"><button class="btn sm" type="button" id="csv">CSV</button><button class="btn sm pri" type="button" id="print">Print report</button></span></h2>
+      <div id="out"><p class="hint">Put in the design profile (at least two points) and the check appears here.</p></div>
+    </section>
+  </main>
+</div>
+<dialog id="pasteDlg">
+  <h3 id="pasteTitle">Paste points</h3>
+  <p class="hint" style="margin-top:0">Two or three columns: chainage, level (RL) and a note if you like, from a spreadsheet, 12d or Civil 3D. Tabs, commas or spaces.</p>
+  <textarea id="pasteIn" rows="10" spellcheck="false" style="width:100%;font:12.5px/1.35 ui-monospace,Consolas,monospace;border:1.5px solid #000;border-radius:6px;padding:6px"></textarea>
+  <p class="hint" id="pasteMsg"></p>
+  <div class="acts"><button class="btn pri" type="button" id="pasteOk">Use these</button><button class="btn" type="button" id="pasteCancel">Cancel</button></div>
+</dialog>
+<div id="report" class="rep"></div>
+<footer>
+  <p>Ground levels: Queensland LiDAR digital elevation model, and lot boundaries: © State of Queensland (CC BY 4.0). Map: © OpenStreetMap contributors. Rules as AS/NZS 2890.1 and Brisbane City Council publish them, as set out on the page: check them, and the job's own requirements, before relying on the result. No warranty is given.</p>
+  <p>Scrape v1.0 · iteration __ITER__ · Developed by James Blyth using Claude.</p>
+</footer>
+<script>window.SITE_NO_IFD = true;</script>
+<script>__LEAFLET_JS__</script>
+<script>__CORE__</script>
+<script>__SITE__</script>
+<script>__PROFILE__</script>
+<script>__APP__</script>
+</body>
+</html>

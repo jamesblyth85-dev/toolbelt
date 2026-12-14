@@ -1,0 +1,19 @@
+    <section class="box">
+      <h2><span class="n">1</span>Site and line</h2>
+      <form class="search" id="find" autocomplete="off">
+        <input id="q" type="search" placeholder="12 Smith St, Suburb  ·  -27.47, 153.02" aria-label="Address, lot on plan, or latitude and longitude" aria-autocomplete="list" aria-controls="sugg">
+        <button class="btn" type="submit">Go</button>
+        <ul id="sugg" role="listbox" hidden></ul>
+      </form>
+      <p class="hint" id="findMsg">A Queensland address or lot (Lot 3 RP12345), an address elsewhere in Australia, or a latitude and longitude.</p>
+      <div class="mapbox" style="height:330px"><div id="map" role="application" aria-label="Map: draw the driveway line"></div><div class="layers"><button type="button" data-b="aer">Aerial</button><button type="button" data-b="osm" class="on">Street</button></div></div>
+      <div class="acts"><button class="btn pri" type="button" id="drawBtn">Draw the driveway line</button><button class="btn" type="button" id="clearLine">Clear</button></div>
+      <p class="hint" id="lineMsg">Press Draw, then click where the driveway starts (the road or the channel) and where it ends (the garage or parking space). Drag either end to move it.</p>
+      <div id="pt"></div>
+    </section>
+    <section class="box">
+      <h2><span class="n">2</span>Ground levels</h2>
+      <p class="hint" id="groundMsg" style="margin-top:0">Draw the line and the ground levels along it come from the State's LiDAR, and the property boundary from the cadastre (Queensland). Or paste a ground profile.</p>
+      <div id="groundInfo"></div>
+      <div class="acts"><button class="btn" type="button" id="groundPaste">Paste ground levels…</button><button class="btn" type="button" id="groundClear">Clear</button></div>
+    </section>

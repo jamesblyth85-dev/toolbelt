@@ -774,7 +774,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   .rep { font:10.5pt/1.35 var(--narrow); color:#000; }
   .rep .rhead { display:grid; grid-template-columns:1fr auto; gap:10px; border:1.5px solid #000; padding:6px 10px; margin-bottom:8px; align-items:center; }
   .rep .rhead h1 { font-size:16pt; } .rep .rhead .meta { font-size:9.5pt; text-align:right; }
-  .rep h2 { font-family:var(--head); font-size:11pt; letter-spacing:.05em; text-transform:uppercase; margin:10px 0 4px; border-bottom:1.5px solid #000; padding-bottom:2px; }
+  .rep h2 { font-family:var(--head); font-size:11pt; letter-spacing:.05em; text-transform:uppercase; margin:10px 0 4px; border-bottom:1.5px solid #000; padding-bottom:2px; break-after:avoid; page-break-after:avoid; }
   .rep table.t { font-size:9pt; page-break-inside:avoid; } .rep table.t th, .rep table.t td { padding:2px 4px; }
   .rep .kv { grid-template-columns:150px 1fr; font-size:9.5pt; }
   .rep p { margin:4px 0; font-size:9.5pt; } .rep .fine { font-size:8.5pt; color:#333; }
@@ -1610,7 +1610,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   const CAD = 'https://spatial-gis.information.qld.gov.au/arcgis/rest/services/PlanningCadastre/QSCF_LandParcelPropertyFramework/MapServer';
   const AER = 'https://spatial-img.information.qld.gov.au/arcgis/rest/services/Basemaps/LatestStateProgram_AllUsers/ImageServer/tile/{z}/{y}/{x}';
   const OSM = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', NOMI = 'https://nominatim.openstreetmap.org/search';
-  const LAYERS = window.SITE_LAYERS || C.SETS.ifd, WANT_TP = !!window.SITE_PATTERNS;
+  const LAYERS = window.SITE_LAYERS || C.SETS.ifd, WANT_TP = !!window.SITE_PATTERNS, NO_IFD = !!window.SITE_NO_IFD;   // NO_IFD: just the site, no design rainfall
   const st = { place: null, raw: null, pat: null, patMsg: '', patCache: new Map(), tables: [], table: null, want: '', cache: new Map(), sugg: [], sel: -1, seq: 0, ask: 0, base: 'osm', listeners: [] };
   const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const fmt = (v, d) => (+v).toLocaleString('en-AU', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -1640,7 +1640,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   const PIN = '<svg class="pin" width="26" height="36" viewBox="0 0 30 42" aria-hidden="true"><path d="M15 40.5S28 25 28 15A13 13 0 0 0 2 15C2 25 15 40.5 15 40.5Z" fill="#a4532c" stroke="#000" stroke-width="1.6"/><circle cx="15" cy="15" r="5" fill="#fff" stroke="#000" stroke-width="1.2"/></svg>';
   const marker = L.marker([0, 0], { draggable: true, title: 'The site: drag it to move it', icon: L.divIcon({ className: '', html: PIN, iconSize: [26, 36], iconAnchor: [13, 35] }) });
   marker.on('dragend', () => { const ll = marker.getLatLng(); setPlace({ lat: ll.lat, lon: ll.lng, from: 'map' }); });
-  map.on('click', e => setPlace({ lat: e.latlng.lat, lon: e.latlng.lng, from: 'map' }));
+  map.on('click', e => { if (api.onMapClick && api.onMapClick(e)) return; setPlace({ lat: e.latlng.lat, lon: e.latlng.lng, from: 'map' }); });
 
   // ---------------------------------------------------------------- the point
   function setPlace(p, fly, keep) {
@@ -1651,7 +1651,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     const rows = []; if (p.address) rows.push(['Address', esc(p.address)]); if (p.lotplan) rows.push(['Lot on plan', esc(p.lotplan)]);
     rows.push(['Lat, long', p.lat.toFixed(5) + ', ' + p.lon.toFixed(5)]);
     $('pt').innerHTML = '<dl class="kv">' + rows.map(r => '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>').join('') + '</dl>' + (C.inAus(p.lat, p.lon) ? '' : '<p class="note err">The ARR Data Hub covers Australia only: move the site onto Australia.</p>');
-    if (!keep) fetchIfd(); else emit();
+    if (!keep && !NO_IFD) fetchIfd(); else emit();
   }
 
   // ---------------------------------------------------------------- search (Raindown's)
@@ -1770,8 +1770,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
     $('ifdInfo').innerHTML = '<dl class="kv"><dt><sup>1</sup>I<sub>10</sub></dt><dd>' + (i ? fmt(i, 1) + ' mm/h <small>(1 hour, 10% AEP)</small>' : 'not in this table') + '</dd><dt>Durations</dt><dd>' + t.durs[0] + ' min to ' + fmt(t.durs[t.durs.length - 1] / 60, 0) + ' h</dd></dl>'
       + (miss.length ? '<p class="note">This table has no ' + esc(miss.join(', ')) + ' AEP: those rows are left empty.</p>' : '');
   }
-  $('ifdSel').addEventListener('change', () => { st.table = st.tables[+$('ifdSel').value] || null; st.want = st.table ? st.table.name : ''; info(); emit(); });
-  $('ifdFile').addEventListener('change', async () => {
+  if (!NO_IFD) $('ifdSel').addEventListener('change', () => { st.table = st.tables[+$('ifdSel').value] || null; st.want = st.table ? st.table.name : ''; info(); emit(); });
+  if (!NO_IFD) $('ifdFile').addEventListener('change', async () => {
     const f = $('ifdFile').files[0]; $('ifdFile').value = ''; if (!f) return; const t = await f.text();
     if (!/\[STARTTXT\]/.test(t)) return status('That is not a saved Data Hub results page: save its results as text (Ctrl + S) and load that file.', 'err');
     const H = C.parseHub(t); if (H.lat != null && (!st.place || Math.hypot(H.lat - st.place.lat, H.lon - st.place.lon) > 0.01)) setPlace({ lat: H.lat, lon: H.lon, from: 'file' }, true, true);
@@ -1782,9 +1782,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
     on(f) { st.listeners.push(f); },
     now() { return { place: st.place, table: st.table, tables: st.tables, raw: st.raw, pat: st.pat, patMsg: st.patMsg, tpCode: tpCode(), tpUrl: tpCode() ? tpUrl(tpCode()) : '' }; },
     loadPatterns, fetchPatterns,
-    setPlace, invalidate: () => map.invalidateSize(),
+    setPlace, invalidate: () => map.invalidateSize(), map, marker, setBase,
     // for a saved project: the place, the Data Hub's answer and the chosen table, without asking again
-    restore(o) { st.want = o.table || ''; if (o.pat && o.pat.text) { st.pat = o.pat; st.patCache.set(o.pat.code, o.pat); } if (o.place) { setPlace(Object.assign({}, o.place), true, true); if (o.place.label) $('q').value = o.place.label; } if (o.raw) useRaw(o.raw, 'saved project', !!(o.pat && o.pat.text)); else if (o.place) fetchIfd(); },
+    restore(o) { if (NO_IFD) { if (o.place) { setPlace(Object.assign({}, o.place), true, true); if (o.place.label) $('q').value = o.place.label; } return; } st.want = o.table || ''; if (o.pat && o.pat.text) { st.pat = o.pat; st.patCache.set(o.pat.code, o.pat); } if (o.place) { setPlace(Object.assign({}, o.place), true, true); if (o.place.label) $('q').value = o.place.label; } if (o.raw) useRaw(o.raw, 'saved project', !!(o.pat && o.pat.text)); else if (o.place) fetchIfd(); },
     save() { return Object.assign({ place: st.place, raw: st.raw, table: st.table ? st.table.name : '' }, WANT_TP && st.pat ? { pat: st.pat } : {}); },
     st
   };

@@ -799,6 +799,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   .sum div.bad { border-color:var(--err); background:#fdf0ef; } .sum div.good { border-color:var(--ok); background:#eef6ee; }
   #chart svg { width:100%; height:auto; display:block; } #chartTabs { margin:6px 0; }
   .busy-on { opacity:.55; pointer-events:none; }
+  #cats.arr .cc { display:none; } #arrBox[hidden] { display:none; }
   @media (max-width:900px) { .stor, .sum { grid-template-columns:repeat(2, minmax(0,1fr)); } .proj { grid-template-columns:1fr; } }
 </style>
 </head>
@@ -824,7 +825,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
 <header>
   <div class="tbox"><h1><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="12" fill="#a4532c"/><g fill="none" stroke="#f6ead2" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 9l-2.5 6M33 7l-2.5 6M43 9l-2.5 6"/><path d="M14 21v27h28V21"/><path d="M14 34c4-2.5 8 2.5 14 0s10 2.5 14 0"/><path d="M42 44h9M48 40.5l3.5 3.5-3.5 3.5"/></g></svg><span><b>Hold</b><span class="lt">back</span></span></h1></div>
-  <div class="sbox">First-pass on-site detention: the PSD from the pre-developed site, then a tank and its orifices sized by routing rational method storms through it. For the final design, model it in DRAINS.</div>
+  <div class="sbox">First-pass on-site detention: the PSD from the pre-developed site, then a tank and its orifices sized by routing storms through it: the rational method's, or the ARR 2019 ensemble with losses and temporal patterns. For the final design, model it in DRAINS.</div>
   <a class="tb" href="https://jamesblyth85-dev.github.io/toolbelt/" title="All the PBG civil tools">PBG Civil Toolbelt</a>
 </header>
 <div class="wrap">
@@ -857,8 +858,22 @@ svg.leaflet-image-layer.leaflet-interactive path {
         <label class="field"><span>Job no.</span><input class="in" id="pJob"></label>
         <label class="field"><span>Prepared by</span><input class="in" id="pBy"></label>
       </div>
+      <div class="row" style="margin-bottom:8px;align-items:center"><div class="tabs" id="method"><button type="button" data-m="rational">Rational method (QUDM)</button><button type="button" data-m="arr">ARR 2019 ensemble</button></div><span class="hint" id="methodHint" style="margin:0"></span></div>
       <div class="scroll"><table class="t" id="cats"></table></div>
-      <p class="hint">The PSD is the pre-developed site's peak flow (the whole site, by the rational method), unless you enter the council's below. The part of the developed site that doesn't drain to the storage goes straight out, and counts against the PSD.</p>
+      <div id="arrBox" hidden>
+        <div class="stor" style="margin-top:10px">
+          <label class="field"><span>Pervious storm IL (mm)</span><input class="in num" id="aPil" type="number" min="0" step="0.5"></label>
+          <label class="field"><span>Pervious CL (mm/h)</span><input class="in num" id="aPcl" type="number" min="0" step="0.1"></label>
+          <label class="field"><span>Impervious storm IL (mm)</span><input class="in num" id="aIil" type="number" min="0" step="0.1"></label>
+          <label class="field"><span>Impervious CL (mm/h)</span><input class="in num" id="aIcl" type="number" min="0" step="0.1"></label>
+          <label class="field"><span>Pre-burst</span><select class="in" id="aPre"><option value="1">Take off the median</option><option value="0">Leave it on</option></select></label>
+          <label class="field"><span>Ensemble statistic</span><select class="in" id="aStat"><option value="mean">Mean of the patterns</option><option value="median">Median of the patterns</option></select></label>
+          <label class="field"><span>Longest storm</span><select class="in" id="aMax"><option value="120">2 hours</option><option value="360">6 hours</option><option value="720">12 hours</option><option value="1440">24 hours</option><option value="4320">72 hours</option></select></label>
+          <div class="field"><span>Temporal patterns</span><div id="tpInfo" class="small"></div><label class="lnk small" for="tpFile">Load a pattern zip</label><input type="file" id="tpFile" accept=".zip,application/zip" hidden></div>
+        </div>
+        <p class="hint">Pervious areas take the Data Hub's storm losses (rural losses, as ARR Book 5 says for pervious urban areas; leave the boxes empty to use them), the effective impervious area 1.5 mm and 0 mm/h. The median pre-burst comes off the storm initial losses (never below zero). fi is the effective impervious fraction. Each duration runs the 10 point temporal patterns of the AEP's band; the critical duration is the one with the largest mean (or median).</p>
+      </div>
+      <p class="hint"><span id="psdHint">The PSD is the pre-developed site's peak flow (the whole site, by the rational method)</span>, unless you enter the council's below. The part of the developed site that doesn't drain to the storage goes straight out, and counts against the PSD.</p>
       <details class="more" id="psdBox"><summary>PSD from the council or a model (optional)</summary><div class="scroll"><table class="t" id="psd"></table></div><p class="hint">Leave a box empty to use the pre-developed peak.</p></details>
     </section>
     <section class="box">
@@ -872,6 +887,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
         <label class="field"><span>Smallest orifice (mm)</span><input class="in num" id="sDmin" type="number" min="10" step="5"></label>
         <label class="field"><span>Overflow weir length (m)</span><input class="in num" id="sWL" type="number" min="0" step="0.1"></label>
         <label class="field"><span>Weir coefficient</span><input class="in num" id="sCw" type="number" min="1" max="2.2" step="0.01"></label>
+        <label class="field"><span>Tailwater (m above floor)</span><input class="in num" id="sTw" type="number" step="0.01" placeholder="free outfall" title="A fixed level downstream (the outlet pit's or the receiving pipe's water level): the orifices and the weir work against it"></label>
+        <div class="field" style="grid-column:span 3"><span>&nbsp;</span><span class="hint" id="twHint" style="margin:0">Blank for a free outfall. A level here (from the floor) drowns the outlets below it; nothing flows back into the tank.</span></div>
         <div class="field full"><span>Orifices set by (one orifice each, lowest first)</span><div class="chips" id="ctrl"></div></div>
         <div class="field full"><span>Must meet the PSD in</span><div class="chips" id="chk"></div></div>
       </div>
@@ -906,8 +923,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
 <div id="report" class="rep"></div>
 <footer>
-  <p>Rainfall: <a href="https://data.arr-software.org/">ARR Data Hub</a>, Bureau of Meteorology (CC BY 4.0). Method: Queensland Urban Drainage Manual (QUDM) rational method, storms routed through the storage. Map: © State of Queensland (CC BY 4.0), © OpenStreetMap contributors. A first pass, not the final design: check every figure against what the council or the job asks for. No warranty is given.</p>
-  <p>Holdback v1.0 · iteration 1 · Developed by James Blyth using Claude.</p>
+  <p>Rainfall: <a href="https://data.arr-software.org/">ARR Data Hub</a>, Bureau of Meteorology (CC BY 4.0). Method: Queensland Urban Drainage Manual (QUDM) rational method or ARR 2019 (losses, pre-burst and temporal patterns from the ARR Data Hub), storms routed through the storage. Map: © State of Queensland (CC BY 4.0), © OpenStreetMap contributors. A first pass, not the final design: check every figure against what the council or the job asks for. No warranty is given.</p>
+  <p>Holdback v1.1 · iteration 2 · Developed by James Blyth using Claude.</p>
 </footer>
 <script>/* @preserve
  * Leaflet 1.9.4, a JS library for interactive maps. https://leafletjs.com
@@ -1353,9 +1370,24 @@ svg.leaflet-image-layer.leaflet-interactive path {
     const th = 2 * Math.acos(1 - 2 * y / d), a = d * d / 8 * (th - Math.sin(th)); return cd * a * Math.sqrt(G * y);
   }
   const weirQ = (L, y, cw) => y > 0 && L > 0 ? cw * L * Math.pow(y, 1.5) : 0;
-  // the outlets: { cd, orifices: [{ d (m), inv (m above the floor) }], weir: { L (m), crest (m above the floor), cw } }. Depth h above the floor
+  // ---- tailwater (a fixed level downstream, m above the tank floor; null for a free outfall). An orifice works on the head above its centre or
+  // above the tailwater, whichever is higher, and never more than it would freely; nothing flows back into the tank (as if flap-gated).
+  // A weir drowned by the tailwater: Villemonte's reduction, (1 - (Hd/Hu)^1.5)^0.385.
+  function orificeTW(d, inv, h, tw, cd) {
+    const free = orificeQ(d, h - inv, cd); if (tw == null || !(tw > inv) || free <= 0) return free;
+    if (h <= tw) return 0;
+    const y = Math.min(h - inv, d), area = y >= d ? Math.PI * d * d / 4 : (th => d * d / 8 * (th - Math.sin(th)))(2 * Math.acos(1 - 2 * y / d));
+    return Math.min(free, cd * area * Math.sqrt(2 * G * (h - tw)));
+  }
+  function weirTW(L, crest, h, tw, cw) {
+    const Hu = h - crest, free = weirQ(L, Hu, cw); if (tw == null || !(tw > crest) || free <= 0) return free;
+    if (h <= tw) return 0; return free * Math.pow(1 - Math.pow((tw - crest) / Hu, 1.5), 0.385);
+  }
+  const twOf = o => o && o.tw !== '' && o.tw != null && isFinite(+o.tw) ? +o.tw : null;
+  // the outlets: { cd, orifices: [{ d (m), inv (m above the floor) }], weir: { L (m), crest (m above the floor), cw }, tw }. Depth h above the floor
   function outflow(o) {
-    return h => { let s = 0; for (const r of o.orifices || []) s += orificeQ(+r.d, h - (+r.inv || 0), o.cd || 0.6); if (o.weir && +o.weir.L > 0) s += weirQ(+o.weir.L, h - (+o.weir.crest), o.weir.cw || 1.7); return s; };
+    const tw = twOf(o);
+    return h => { let s = 0; for (const r of o.orifices || []) s += orificeTW(+r.d, +r.inv || 0, h, tw, o.cd || 0.6); if (o.weir && +o.weir.L > 0) s += weirTW(+o.weir.L, +o.weir.crest, h, tw, o.weir.cw || 1.7); return s; };
   }
   // the storage: a tank (plan area, m2, vertical walls) or a stage-storage table ({ h: [m above the floor], v: [m3] }, rising)
   function storage(s) {
@@ -1366,13 +1398,13 @@ svg.leaflet-image-layer.leaflet-interactive path {
     const A = +s.area; return h => h > 0 ? A * h : 0;
   }
   // level-pool routing by the storage-indication (modified Puls) method on a fine table of levels: stable at any time step.
-  // inflow(t min) m3/s; returns { peakQ, peakH, peakV, tPeakQ, tPeakH, series? } ; 'extra(t)' is added to the outflow for peakTotal (a bypass)
+  // inflow(t min) m3/s; 'extra(t)' (a bypass) is added to the outflow for the site's discharge. Returns the peaks (and the series when kept)
   function makeRouter(S, O, hTop) {
     const N = 900, hMax = Math.max(hTop * 3, hTop + 4), h = new Float64Array(N + 1), v = new Float64Array(N + 1), o = new Float64Array(N + 1);
     for (let i = 0; i <= N; i++) { h[i] = hMax * Math.pow(i / N, 1.6); v[i] = S(h[i]); o[i] = O(h[i]); }
     return function route(inflow, tEnd, dtS, extra, keep) {
       const n = Math.ceil(tEnd * 60 / dtS), f = new Float64Array(N + 1); for (let i = 0; i <= N; i++) f[i] = 2 * v[i] / dtS + o[i];
-      let I1 = inflow(0), S1 = 0, O1 = 0, H1 = 0, pk = { peakQ: 0, peakH: 0, peakV: 0, peakT: 0, tPeakQ: 0, tPeakH: 0, tPeakT: 0, over: false, vin: 0, vout: 0 }, k = 0;
+      let I1 = inflow(0), S1 = 0, O1 = 0, k = 0; const pk = { peakQ: 0, peakH: 0, peakV: 0, peakT: 0, peakX: 0, tPeakQ: 0, tPeakH: 0, tPeakT: 0, over: false, vin: 0, vout: 0 };
       const ser = keep ? { t: [0], i: [I1], o: [0], h: [0], x: [extra ? extra(0) : 0] } : null;
       for (let s = 1; s <= n; s++) {
         const t = s * dtS / 60, I2 = inflow(t), rhs = I1 + I2 + 2 * S1 / dtS - O1;
@@ -1384,26 +1416,113 @@ svg.leaflet-image-layer.leaflet-interactive path {
         }
         pk.vin += (I1 + I2) / 2 * dtS; pk.vout += (O1 + O2) / 2 * dtS;
         if (O2 > pk.peakQ) { pk.peakQ = O2; pk.tPeakQ = t; } if (H2 > pk.peakH) { pk.peakH = H2; pk.peakV = S2; pk.tPeakH = t; }
-        const tot = O2 + (extra ? extra(t) : 0); if (tot > pk.peakT) { pk.peakT = tot; pk.tPeakT = t; }
-        if (ser) { ser.t.push(t); ser.i.push(I2); ser.o.push(O2); ser.h.push(H2); ser.x.push(extra ? extra(t) : 0); }
-        I1 = I2; S1 = S2; O1 = O2; H1 = H2;
+        const x = extra ? extra(t) : 0; if (x > pk.peakX) pk.peakX = x; if (O2 + x > pk.peakT) { pk.peakT = O2 + x; pk.tPeakT = t; }
+        if (ser) { ser.t.push(t); ser.i.push(I2); ser.o.push(O2); ser.h.push(H2); ser.x.push(x); }
+        I1 = I2; S1 = S2; O1 = O2;
       }
       pk.endV = S1; if (ser) pk.series = ser; return pk;
     };
   }
 
-  // ---- a site: the PSD (pre-development peak), the catchment to the storage and the one that bypasses it.
-  // site = { T (IFD table), area (m2, the whole site), pre: { c, tc }, osd: { area, c, tc }, by: { area, c, tc } | null, psd: { id: L/s } (entered values win) }
-  function siteFlows(site) {
-    const I10 = i10(site.T), A = +site.area, pre = c10(site.pre.c, I10), osd = c10(site.osd.c, I10), by = site.by && +site.by.area > 0 ? c10(site.by.c, I10) : null;
-    const tcPre = Math.max(+site.pre.tc, 5), tcO = Math.max(+site.osd.tc, 5), tcB = by ? Math.max(+site.by.tc, 5) : 0;
-    return AEPS.map(a => {
-      const Ip = intensity(site.T, tcPre, a.aep), cp = cy(pre.c10, a), Qpre = Ip == null ? null : q(cp, r1(Ip), A / 1e4), given = site.psd && site.psd[a.id];
-      const psd = given != null && given !== '' && isFinite(+given) ? +given / 1000 : Qpre;
-      return { a, cPre: cp, iPre: Ip == null ? null : r1(Ip), Qpre, psd, psdGiven: psd !== Qpre, cOsd: cy(osd.c10, a), cBy: by ? cy(by.c10, a) : 0 };
-    }).map(r => Object.assign(r, { tcPre, tcO, tcB }));
+  // ---- ARR 2019 design storms: an ensemble of temporal patterns for each duration, IL/CL losses on the pervious and the (effective) impervious
+  // surfaces, the median pre-burst taken off the storm initial losses (ARR Book 5, Chapter 3), and each surface's rainfall excess turned into
+  // flow by the time-area method over the catchment's tc (a linear time-area diagram, as DRAINS's ILSAX hydrology does).
+  // The patterns: the Data Hub's point temporal patterns for the region (its *_Increments.csv: EventID, Duration (min), TimeStep (min), Region,
+  // AEP band, then the increments in % of the depth).
+  function parsePatterns(text) {
+    const out = []; for (const raw of String(text || '').replace(/\r\n?/g, '\n').split('\n')) {
+      const c = raw.split(',').map(x => x.trim()); if (c.length < 6 || !/^\d+$/.test(c[0])) continue;
+      const dur = +c[1], step = +c[2], inc = c.slice(5).filter(x => x !== '').map(Number); if (!(dur > 0 && step > 0) || !inc.length || inc.some(x => !isFinite(x))) continue;
+      out.push({ id: c[0], dur, step, region: c[3], bin: c[4].toLowerCase(), inc });
+    }
+    return out;
   }
-  // the inflow and bypass of one AEP and duration
+  // ARR's three AEP bands for the patterns: frequent (more often than 14.4% AEP), intermediate (14.4% to 3.2%), rare (rarer than 3.2%)
+  const binOf = aep => aep > 14.4 ? 'frequent' : aep >= 3.2 ? 'intermediate' : 'rare';
+  // a zip file's entries (stored or deflated), for the Data Hub's pattern zip
+  async function unzip(bytes) {
+    const u = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), dv = new DataView(u.buffer, u.byteOffset, u.byteLength), out = [];
+    let e = u.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('not a zip file');
+    let p = dv.getUint32(e + 16, true); const n = dv.getUint16(e + 10, true);
+    for (let i = 0; i < n; i++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+      const name = new TextDecoder().decode(u.subarray(p + 46, p + 46 + nl)), lnl = dv.getUint16(off + 26, true), lxl = dv.getUint16(off + 28, true), body = u.subarray(off + 30 + lnl + lxl, off + 30 + lnl + lxl + csize);
+      let data = body; if (method === 8) { const ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter(); w.write(body); w.close(); data = new Uint8Array(await new Response(ds.readable).arrayBuffer()); } else if (method !== 0) throw new Error('a zip method this page cannot read');
+      out.push({ name, data }); p += 46 + nl + xl + cl;
+    }
+    return out;
+  }
+  async function patternsFromZip(bytes) { const E = await unzip(bytes), f = E.find(x => /increments\.csv$/i.test(x.name)); if (!f) throw new Error('no *_Increments.csv in the zip'); return { name: f.name, text: new TextDecoder().decode(f.data) }; }
+  // the median pre-burst depth (mm) for a duration and AEP: the Data Hub's ratio (pre-burst / burst) times the burst depth. Durations under an hour take
+  // the hour's ratio (as the Data Hub does); between its durations and AEPs the ratio is read straight on log scales; outside them, the nearest.
+  function preburst(Pre, T, aep, min) {
+    if (!Pre || !Pre.rows || !Pre.rows.length) return 0;
+    const D = depth(T, min, aep); if (D == null) return 0;
+    const rows = Pre.rows.filter(r => r.min >= 60 && r.cells.every(c => c[1] !== '')), A = Pre.aeps; if (!rows.length) return 0;
+    const ratioAt = r => { const v = r.cells.map(c => +c[1]); const x = Math.min(Math.max(aep, Math.min(...A)), Math.max(...A)); let j = 0; while (j < A.length - 2 && !(x <= A[j] && x >= A[j + 1])) j++; const f = Math.log(A[j] / x) / Math.log(A[j] / A[j + 1]); return v[j] + Math.min(Math.max(f, 0), 1) * (v[j + 1] - v[j]); };
+    const m = Math.max(min, 60); let k = 0; while (k < rows.length - 1 && rows[k + 1].min <= m) k++;
+    let r = ratioAt(rows[k]); if (k < rows.length - 1 && m > rows[k].min) { const f = Math.log(m / rows[k].min) / Math.log(rows[k + 1].min / rows[k].min); r += f * (ratioAt(rows[k + 1]) - r); }
+    return Math.max(0, r) * D;
+  }
+  // the cumulative rainfall excess (mm) of one surface at the end of each pattern step: the burst initial loss (storm IL less pre-burst) first, then CL
+  function excess(D, p, il, cl) { const cum = new Float64Array(p.inc.length + 1); let left = Math.max(0, il), s = 0; for (let i = 0; i < p.inc.length; i++) { let r = D * p.inc[i] / 100; const a = Math.min(left, r); left -= a; r = Math.max(0, r - a - cl * p.step / 60); s += r; cum[i + 1] = s; } return cum; }
+  const cumAt = (cum, step, t) => { if (t <= 0) return 0; const x = t / step, i = Math.floor(x), n = cum.length - 1; return i >= n ? cum[n] : cum[i] + (x - i) * (cum[i + 1] - cum[i]); };
+  // a catchment's flow (m3/s) at t min: { area m2, fi, tc min } and the two surfaces' excess
+  function areaFlow(k, R) {
+    const A = +k.area, fi = Math.min(Math.max(+k.fi || 0, 0), 1), tc = Math.max(+k.tc, 5), st = R.step;
+    if (!(A > 0)) return null;
+    return t => { const ei = cumAt(R.imp, st, t) - cumAt(R.imp, st, t - tc), ep = cumAt(R.perv, st, t) - cumAt(R.perv, st, t - tc); return Math.max(0, A * (fi * ei + (1 - fi) * ep) / 1000 / (tc * 60)); };
+  }
+  function arrRain(site, a, p) {
+    const X = site.arr, D = depth(site.T, p.dur, a.aep); if (D == null) return null;
+    const P = X.preburst === false ? 0 : preburst(X.pre, site.T, a.aep, p.dur), L = X.loss;
+    return { D, P, step: p.step, imp: excess(D, p, +L.imp.il - P, +L.imp.cl), perv: excess(D, p, +L.perv.il - P, +L.perv.cl) };
+  }
+  const isArr = site => site.method === 'arr' && site.arr && site.arr.pats && site.arr.pats.length;
+  // the durations to run: the rational storms, or the pattern durations (up to the longest asked for) the IFD table has
+  function durations(site, F) {
+    if (!isArr(site)) return stormList(F);
+    const b = binOf(F.a.aep), max = +site.arr.maxDur || 1440;
+    return [...new Set(site.arr.pats.filter(p => p.bin === b && p.dur <= max + 1e-9).map(p => p.dur))].filter(d => depth(site.T, d, F.a.aep) != null).sort((x, y) => x - y);
+  }
+  // the design storms of one AEP and duration: one (rational) or the ensemble (ARR), each { pat, inflow, bypass, pre, end }
+  function events(site, F, td) {
+    if (!isArr(site)) { const s = storm(site, F, td); if (!(s.Qo > 0) && !(s.Qb > 0)) return []; return [Object.assign(s, { pat: null, pre: null })]; }
+    const b = binOf(F.a.aep), out = [];
+    for (const p of site.arr.pats) {
+      if (p.bin !== b || Math.abs(p.dur - td) > 1e-9) continue; const R = arrRain(site, F.a, p); if (!R) continue;
+      out.push({ pat: p.id, R, inflow: areaFlow(site.osd, R) || (() => 0), bypass: site.by && +site.by.area > 0 ? areaFlow(site.by, R) : null, pre: areaFlow(Object.assign({}, site.pre, { area: site.area }), R), end: td + Math.max(+site.osd.tc, site.by ? +site.by.tc : 0, 5) });
+    }
+    return out;
+  }
+  const stat = (v, kind) => { if (!v.length) return 0; if (kind === 'median') { const s = v.slice().sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; } return v.reduce((a, b) => a + b, 0) / v.length; };
+  const statKind = site => isArr(site) && site.arr.stat === 'median' ? 'median' : 'mean';
+  // the pattern whose value is nearest at or above the ensemble's statistic (or nearest below if none is above)
+  function pick(rs, key, v) { let best = null; for (const r of rs) if (r[key] >= v - 1e-12 && (!best || r[key] < best[key])) best = r; if (!best) for (const r of rs) if (!best || Math.abs(r[key] - v) < Math.abs(best[key] - v)) best = r; return best; }
+  const peakOf = (fn, end, dt) => { let m = 0; for (let t = 0; t <= end + 1e-9; t += dt) { const v = fn(t); if (v > m) m = v; } return m; };
+
+  // ---- a site: the PSD (pre-development peak), the catchment to the storage and the one that bypasses it.
+  // site = { T (IFD table), area (m2, the whole site), pre: { c, tc, fi }, osd: { area, c, tc, fi }, by: { area, c, tc, fi } | null, psd: { id: L/s } (entered values win),
+  //          method: 'rational' | 'arr', arr: { pats, pre (pre-burst table), loss: { imp: { il, cl }, perv: { il, cl } }, preburst, stat, maxDur } }
+  function siteFlows(site) {
+    const arr = isArr(site), I10 = i10(site.T), A = +site.area;
+    const pre = arr ? null : c10(site.pre.c, I10), osd = arr ? null : c10(site.osd.c, I10), by = !arr && site.by && +site.by.area > 0 ? c10(site.by.c, I10) : null;
+    const tcPre = Math.max(+site.pre.tc, 5), tcO = Math.max(+site.osd.tc, 5), tcB = site.by && +site.by.area > 0 ? Math.max(+site.by.tc, 5) : 0;
+    return AEPS.map(a => {
+      const F = { a, tcPre, tcO, tcB }, given = site.psd && site.psd[a.id];
+      if (arr) {
+        let best = null, kind = statKind(site);
+        for (const td of durations(site, F)) { const ev = events(site, F, td); if (!ev.length) continue; const v = stat(ev.map(e => peakOf(e.pre, td + tcPre, Math.min(tcPre, e.R.step) / 10)), kind); if (!best || v > best.q) best = { q: v, td }; }
+        F.Qpre = best ? best.q : null; F.preTd = best ? best.td : null;
+      } else {
+        const Ip = intensity(site.T, tcPre, a.aep); F.cPre = cy(pre.c10, a); F.iPre = Ip == null ? null : r1(Ip); F.Qpre = Ip == null ? null : q(F.cPre, F.iPre, A / 1e4); F.cOsd = cy(osd.c10, a); F.cBy = by ? cy(by.c10, a) : 0;
+      }
+      F.psd = given != null && given !== '' && isFinite(+given) ? +given / 1000 : F.Qpre; F.psdGiven = F.psd !== F.Qpre;
+      return F;
+    });
+  }
+  // the rational method's inflow and bypass of one AEP and duration
   function storm(site, F, td) {
     const a = F.a, Ad = +site.osd.area / 1e4, Ab = site.by ? +site.by.area / 1e4 : 0;
     const Io = intensity(site.T, Math.max(td, 5), a.aep), Qo = Io == null ? 0 : q(F.cOsd, Io, Ad), Qb = Io == null ? 0 : q(F.cBy, Io, Ab);
@@ -1412,23 +1531,29 @@ svg.leaflet-image-layer.leaflet-interactive path {
   const stormList = (F) => [...new Set(STORMS.concat([F.tcO, F.tcB].filter(x => x > 5).map(x => Math.round(x * 10) / 10)))].sort((x, y) => x - y);
   // the time step: a tenth of the catchment's tc, between 5 s and 60 s
   const stepOf = F => Math.min(60, Math.max(5, F.tcO * 6));
-  // the unmitigated peak of one AEP: the inflow and the bypass added together, the largest over the storms
+  // the unmitigated peak of one AEP (the inflow and the bypass added together), and the bypass's own: the largest over the durations of the ensemble statistic
   function unmitigated(site, F) {
-    let un = 0, unTd = 0;
-    for (const td of stormList(F)) { const s = storm(site, F, td), step = Math.max(0.1, s.end / 600); for (let t = 0; t <= s.end + 1e-9; t += step) { const v = s.inflow(t) + (s.bypass ? s.bypass(t) : 0); if (v > un) { un = v; unTd = td; } } }
-    return { q: un, td: unTd };
-  }
-  // every storm of one AEP through the storage: the critical storm for the site's discharge (outflow + bypass) and for the level.
-  // The level peaks while the inflow falls (by td + tc), so each storm is routed to just past its end.
-  function evaluate(site, F, router, opts) {
-    const dt = stepOf(F), best = { peakT: -1, peakH: -1 }, list = (opts && opts.storms) || stormList(F), all = [];
-    for (const td of list) {
-      const s = storm(site, F, td); if (!(s.Qo > 0) && !(s.Qb > 0)) continue;
-      const keep = opts && opts.keep === td, r = router(s.inflow, s.end + (keep ? Math.max(30, td * 0.6) : 2), dt, s.bypass, keep);
-      r.td = td; r.Qin = s.Qo; r.Qby = s.Qb; all.push(r);
-      if (r.peakT > best.peakT) { best.peakT = r.peakT; best.q = r; } if (r.peakH > best.peakH) { best.peakH = r.peakH; best.h = r; }
+    let un = 0, unTd = 0, byq = 0; const kind = statKind(site);
+    for (const td of durations(site, F)) {
+      const ev = events(site, F, td); if (!ev.length) continue; const pu = [], pb = [];
+      for (const s of ev) { const step = Math.max(0.05, Math.min(F.tcO, s.R ? s.R.step : F.tcO) / 10); pu.push(peakOf(t => s.inflow(t) + (s.bypass ? s.bypass(t) : 0), s.end, step)); pb.push(s.bypass ? peakOf(s.bypass, s.end, step) : 0); }
+      const u = stat(pu, kind), b = stat(pb, kind); if (u > un) { un = u; unTd = td; } if (b > byq) byq = b;
     }
-    return { F, q: best.q, h: best.h, all, lastStorm: list[list.length - 1] };
+    return { q: un, td: unTd, bypass: byq };
+  }
+  // every storm of one AEP through the storage. For each duration the ensemble's statistic (mean or median of the patterns; the one storm for the
+  // rational method) of the site's discharge (outflow + bypass), the level and so on; the critical duration is the one with the largest.
+  // Each storm is routed to just past its end: the level peaks while the inflow falls.
+  function evaluate(site, F, router, opts) {
+    const dt = stepOf(F), list = (opts && opts.storms) || durations(site, F), kind = statKind(site), groups = []; let bq = null, bh = null;
+    for (const td of list) {
+      const ev = events(site, F, td); if (!ev.length) continue;
+      const rs = ev.map(s => { const r = router(s.inflow, s.end + 2, dt, s.bypass); r.td = td; r.pat = s.pat; r.ev = s; return r; });
+      const g = { td, n: rs.length, peakT: stat(rs.map(r => r.peakT), kind), peakQ: stat(rs.map(r => r.peakQ), kind), peakX: stat(rs.map(r => r.peakX), kind), peakH: stat(rs.map(r => r.peakH), kind), peakV: stat(rs.map(r => r.peakV), kind), rs };
+      g.repT = pick(rs, 'peakT', g.peakT); g.repH = pick(rs, 'peakH', g.peakH); groups.push(g);
+      if (!bq || g.peakT > bq.peakT) bq = g; if (!bh || g.peakH > bh.peakH) bh = g;
+    }
+    return { F, q: bq, h: bh, groups, lastStorm: list[list.length - 1] };
   }
   // a design checked against every design AEP
   function check(site, design) {
@@ -1436,42 +1561,44 @@ svg.leaflet-image-layer.leaflet-interactive path {
     return Fs.map(F => { const E = evaluate(site, F, router), U = unmitigated(site, F);
       return Object.assign(E, { unmit: U.q, unmitTd: U.td, ok: E.q ? E.q.peakT <= F.psd * 1.0001 + 1e-9 : true, spills: E.h ? E.h.peakH > top + 1e-6 : false, weirOn: !!(w && +w.L > 0 && E.h && E.h.peakH > +w.crest + 1e-6), critLast: !!(E.h && E.h.td === E.lastStorm && E.h.td >= 1440) }); });
   }
-  // one AEP's chart: the critical storm (for the level) with its whole recession
-  function chart(site, design, id) {
-    const F = siteFlows(site).find(x => x.a.id === id), E = check(site, design).find(x => x.F.a.id === id); if (!F || !E || !E.h) return null;
-    const router = makeRouter(storage(design.storage), outflow(design.outlets), +design.top || 1), R = evaluate(site, F, router, { storms: [E.q.td], keep: E.q.td });
-    return { F, E, r: R.all[0] };
+  // one AEP's chart: the critical duration's storm (the pattern nearest its statistic) with its whole recession
+  function chart(site, design, id, K) {
+    const E = (K || check(site, design)).find(x => x.F.a.id === id); if (!E || !E.q) return null;
+    const router = makeRouter(storage(design.storage), outflow(design.outlets), +design.top || 1), s = E.q.repT.ev, r = router(s.inflow, s.end + Math.max(30, E.q.td * 0.6), stepOf(E.F), s.bypass, true);
+    return { F: E.F, E, r, td: E.q.td, pat: E.q.repT.pat };
   }
 
   // ---- auto-size. Control AEPs set the orifices (most frequent first): each orifice the largest that keeps the site's discharge (outflow + bypass)
   // within the PSD for its control AEP and for the checked AEPs between it and the control AEP below (the most frequent ones go with the first,
   // the rarest with the last); each orifice starts just above the level the one before reached in its control AEP. The tank's plan area
   // (unless fixed) is the least for which that works with the rarest level at or below the overflow weir. Sized with the weir shut: it only spills.
-  // D: { top (m, the weir crest above the floor), area ('' for auto, or m2), dMin (m), control: [AEP ids], checks: [AEP ids], outlets: { cd, weir: { L, cw } } }
+  // With the ARR ensemble it sizes on the durations up to an hour first, then checks every duration and sizes again with any that govern.
+  // D: { top (m, the weir crest above the floor), area ('' for auto, or m2), dMin (m), control: [AEP ids], checks: [AEP ids], outlets: { cd, weir: { L, cw }, tw } }
   function autosize(site, D) {
-    const Fs = siteFlows(site), top = +D.top, cd = +D.outlets.cd || 0.6, dMin = Math.max(0.01, +D.dMin || 0.05), weir = { L: +(D.outlets.weir || {}).L || 0, cw: +(D.outlets.weir || {}).cw || 1.7, crest: top }, notes = [];
+    const Fs = siteFlows(site), top = +D.top, cd = +D.outlets.cd || 0.6, dMin = Math.max(0.01, +D.dMin || 0.05), tw = twOf(D.outlets), weir = { L: +(D.outlets.weir || {}).L || 0, cw: +(D.outlets.weir || {}).cw || 1.7, crest: top }, notes = [];
     const ctrlIds = AEPS.filter(a => (D.control || []).includes(a.id)).map(a => a.id), chkIds = AEPS.filter(a => (D.checks || D.control || []).includes(a.id) || ctrlIds.includes(a.id)).map(a => a.id);
     const U = {}; for (const F of Fs) U[F.a.id] = unmitigated(site, F);
-    const needs = id => { const F = Fs.find(x => x.a.id === id); return U[id].q > F.psd; };
+    const Fof = id => Fs.find(x => x.a.id === id), needs = id => U[id].q > Fof(id).psd;
     const ctrl = ctrlIds.filter(id => { if (needs(id)) return true; notes.push('The ' + aepLabel(aepById(id)) + ' needs no storage: the developed site is within the PSD without it.'); return false; });
-    const done = (ok, area, orifices, why) => ({ ok, notes: why ? notes.concat([why]) : notes, design: { storage: { kind: 'tank', area }, top, outlets: { cd, orifices, weir } } });
+    const done = (ok, area, orifices, why) => ({ ok, notes: why ? notes.concat([why]) : notes, design: { storage: { kind: 'tank', area }, top, outlets: { cd, orifices, weir, tw } } });
     if (!ctrl.length) return done(true, +D.area > 0 ? +D.area : 1, []);
-    for (const id of chkIds) { const F = Fs.find(x => x.a.id === id); if (F.tcB) { const s = storm(site, F, F.tcB); if (s.Qb >= F.psd) return done(false, +D.area > 0 ? +D.area : 1, [], 'The area that bypasses the storage gives more than the PSD on its own in the ' + aepLabel(F.a) + ': no storage can make up for it. Send more of the site to the storage.'); } }
-    // the checked AEPs each orifice answers for
-    const order = AEPS.map(a => a.id), pos = id => order.indexOf(id), groups = ctrl.map((id, j) => chkIds.filter(c => needs(c) && (j === 0 || pos(c) > pos(ctrl[j - 1])) && (j === ctrl.length - 1 || pos(c) <= pos(id))).map(c => Fs.find(x => x.a.id === c)));
-    const shut = { L: 0, cw: weir.cw, crest: top };
+    for (const id of chkIds) { const F = Fof(id); if (F.tcB && U[id].bypass >= F.psd) return done(false, +D.area > 0 ? +D.area : 1, [], 'The area that bypasses the storage gives more than the PSD on its own in the ' + aepLabel(F.a) + ': no storage can make up for it. Send more of the site to the storage.'); }
+    if (tw != null && tw >= top) return done(false, +D.area > 0 ? +D.area : 1, [], 'The tailwater is at or over the overflow weir: the tank cannot drain against it.');
+    const order = AEPS.map(a => a.id), pos = id => order.indexOf(id), groups = ctrl.map((id, j) => chkIds.filter(c => needs(c) && (j === 0 || pos(c) > pos(ctrl[j - 1])) && (j === ctrl.length - 1 || pos(c) <= pos(id))).map(Fof));
+    const shut = { L: 0, cw: weir.cw, crest: top }, cand = {};
+    for (const F of Fs) { const all = durations(site, F); cand[F.a.id] = isArr(site) ? all.filter(d => d <= 60) : all; if (!cand[F.a.id].length) cand[F.a.id] = all; }
     function size(area, beta) {
       const S = storage({ kind: 'tank', area }), orifices = []; let inv = 0;
       for (let j = 0; j < ctrl.length; j++) {
-        const G = groups[j], last = j === ctrl.length - 1, f = last ? 1 : beta, Fc = Fs.find(x => x.a.id === ctrl[j]);
-        const run = d => { const router = makeRouter(S, outflow({ cd, orifices: orifices.concat([{ d, inv }]), weir: shut }), top); let worst = -Infinity, hc = 0, hmax = 0;
-          for (const F of G) { const E = evaluate(site, F, router); worst = Math.max(worst, E.q.peakT - F.psd * f * 0.999); hmax = Math.max(hmax, E.h.peakH); if (F === Fc) hc = E.h.peakH; }
+        const G2 = groups[j], last = j === ctrl.length - 1, f = last ? 1 : beta, Fc = Fof(ctrl[j]);
+        const run = d => { const router = makeRouter(S, outflow({ cd, orifices: orifices.concat([{ d, inv }]), weir: shut, tw }), top); let worst = -Infinity, hc = 0, hmax = 0;
+          for (const F of G2) { const E = evaluate(site, F, router, { storms: cand[F.a.id] }); worst = Math.max(worst, E.q.peakT - F.psd * f * 0.999); hmax = Math.max(hmax, E.h.peakH); if (F === Fc) hc = E.h.peakH; }
           return { worst, hc, hmax }; };
         let lo = dMin, E = run(lo);
         if (E.worst > 0) return { ok: false, stage: j, orifices: orifices.concat([{ d: lo, inv, aep: Fc.a.id }]), why: 'even a ' + Math.round(dMin * 1000) + ' mm orifice' + (j ? ' (with the ones below it)' : '') + ' lets the ' + aepLabel(Fc.a) + ' out above the PSD' };
         let hi = 1.5; const Eh = run(hi);
         if (Eh.worst <= 0) { lo = hi; E = Eh; }
-        else for (let it = 0; it < 22 && hi - lo > 0.0005; it++) { const m = (lo + hi) / 2, Em = run(m); if (Em.worst <= 0) { lo = m; E = Em; } else hi = m; }
+        else for (let it = 0; it < 20 && hi - lo > 0.001; it++) { const m = (lo + hi) / 2, Em = run(m); if (Em.worst <= 0) { lo = m; E = Em; } else hi = m; }
         const d = Math.max(dMin, Math.floor(lo * 200 + 1e-6) / 200); if (d !== lo) E = run(d);   // down to the 5 mm below
         orifices.push({ d, inv, aep: Fc.a.id });
         if (E.hmax > top + 1e-6) return { ok: false, overTop: true, orifices, why: 'the ' + aepLabel(Fc.a) + ' rises over the overflow weir' };
@@ -1480,13 +1607,28 @@ svg.leaflet-image-layer.leaflet-interactive path {
       return { ok: true, orifices };
     }
     function sizeAny(area) { let R = null; for (const beta of [1, 0.9, 0.8, 0.7, 0.6, 0.5]) { R = size(area, beta); if (R.ok || R.overTop || R.stage === 0) return R; } return R; }
-    if (+D.area > 0) { const R = sizeAny(+D.area); return done(R.ok, +D.area, R.orifices, R.ok ? '' : 'With the plan area fixed at ' + (+D.area) + ' m², ' + R.why + '.'); }
-    let lo = 0, hi = 1, R = sizeAny(hi), n = 0;
-    while (!R.ok && R.overTop && n++ < 26) { lo = hi; hi *= 2; R = sizeAny(hi); }
-    if (!R.ok) return done(false, hi, R.orifices, 'No tank works: ' + R.why + (R.overTop ? '. Make it deeper.' : '. Check the PSD, the bypass and the smallest orifice.'));
-    let best = R; for (let it = 0; it < 20 && hi - lo > Math.max(0.05, hi * 0.002); it++) { const m = (lo + hi) / 2, Rm = sizeAny(m); if (Rm.ok) { hi = m; best = Rm; } else lo = m; }
-    let area = Math.ceil(hi * 10) / 10, Rf = sizeAny(area); if (!Rf.ok) { area = hi; Rf = best; }
-    return done(true, area, Rf.orifices);
+    function search() {
+      if (+D.area > 0) { const R = sizeAny(+D.area); return { R, area: +D.area }; }
+      let lo = 0, hi = 1, R = sizeAny(hi), n = 0;
+      while (!R.ok && R.overTop && n++ < 26) { lo = hi; hi *= 2; R = sizeAny(hi); }
+      if (!R.ok) return { R, area: hi };
+      let best = R; for (let it = 0; it < 20 && hi - lo > Math.max(0.05, hi * 0.002); it++) { const m = (lo + hi) / 2, Rm = sizeAny(m); if (Rm.ok) { hi = m; best = Rm; } else lo = m; }
+      let area = Math.ceil(hi * 10) / 10, Rf = sizeAny(area); if (!Rf.ok) { area = hi; Rf = best; }
+      return { R: Rf, area };
+    }
+    let out = search();
+    // the ensemble: every duration checked; any that governs and was left out is added, and the tank sized again
+    for (let pass = 0; isArr(site) && out.R.ok && pass < 3; pass++) {
+      const K = check(site, { storage: { kind: 'tank', area: out.area }, top, outlets: { cd, orifices: out.R.orifices, weir, tw } }); let added = false;
+      for (const E of K) { if (!chkIds.includes(E.F.a.id) || !E.q) continue; for (const td of [E.q.td, E.h.td]) if (!cand[E.F.a.id].includes(td)) { cand[E.F.a.id].push(td); cand[E.F.a.id].sort((x, y) => x - y); added = true; } }
+      if (!added) break; out = search();
+    }
+    if (!out.R.ok) return done(false, out.area, out.R.orifices, +D.area > 0 ? 'With the plan area fixed at ' + (+D.area) + ' m², ' + out.R.why + '.' : 'No tank works: ' + out.R.why + (out.R.overTop ? '. Make it deeper.' : '. Check the PSD, the bypass and the smallest orifice.'));
+    // with the ensemble, some patterns can spill over the weir while the average stays below it, which the weir-shut sizing doesn't see:
+    // a little more plan area until the full check (weir open, every duration) passes
+    const fails = (area, ori) => check(site, { storage: { kind: 'tank', area }, top, outlets: { cd, orifices: ori, weir, tw } }).some(E => chkIds.includes(E.F.a.id) && (!E.ok || E.spills));
+    if (isArr(site) && !(+D.area > 0)) for (let k = 0; k < 30 && fails(out.area, out.R.orifices); k++) { const a2 = Math.ceil(out.area * 1.03 * 10) / 10, R2 = sizeAny(a2); out = { area: a2, R: R2.ok ? R2 : out.R }; }
+    return done(true, out.area, out.R.orifices);
   }
   // the stage, storage and discharge table (every 'step' m to 'to' m above the floor)
   function stageTable(design, step, to) {
@@ -1496,10 +1638,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
     return rows;
   }
 
-  const api = { G, AEPS, aepById, aepLabel, C10_FI, C10_BANDS, LAND, PERM, band, c10, cy, depth, intensity, i10, hasAeps, friend, bransby, travel, HORTON, INLET, tcOf, q, r1, r2, rational, combined, trap, STORMS, orificeQ, weirQ, outflow, storage, makeRouter, siteFlows, storm, stormList, unmitigated, evaluate, check, chart, autosize, stageTable };
+  const api = { G, AEPS, aepById, aepLabel, C10_FI, C10_BANDS, LAND, PERM, band, c10, cy, depth, intensity, i10, hasAeps, friend, bransby, travel, HORTON, INLET, tcOf, q, r1, r2, rational, combined, trap, STORMS, orificeQ, weirQ, orificeTW, weirTW, outflow, storage, makeRouter, parsePatterns, binOf, unzip, patternsFromZip, preburst, excess, areaFlow, arrRain, durations, events, stat, siteFlows, storm, stormList, unmitigated, evaluate, check, chart, autosize, stageTable };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.Hydro = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
+<script>window.SITE_LAYERS = ['BoMIFD', 'AllIFDDatasets', 'TemporalPatterns', 'StormLosses', 'Preburst']; window.SITE_PATTERNS = true;</script>
 <script>// Site: find the site (Queensland addresses, lots, OpenStreetMap, lat/long or the map) and get its design rainfall (IFD) from the ARR Data Hub
 // through the same relay as Raindown, Groundwork and Griddy. The search and the Data Hub code are Raindown's (ifd-core.js). window.Site
 (function () {
@@ -1509,7 +1652,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
   const CAD = 'https://spatial-gis.information.qld.gov.au/arcgis/rest/services/PlanningCadastre/QSCF_LandParcelPropertyFramework/MapServer';
   const AER = 'https://spatial-img.information.qld.gov.au/arcgis/rest/services/Basemaps/LatestStateProgram_AllUsers/ImageServer/tile/{z}/{y}/{x}';
   const OSM = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', NOMI = 'https://nominatim.openstreetmap.org/search';
-  const st = { place: null, raw: null, tables: [], table: null, want: '', cache: new Map(), sugg: [], sel: -1, seq: 0, ask: 0, base: 'osm', listeners: [] };
+  const LAYERS = window.SITE_LAYERS || C.SETS.ifd, WANT_TP = !!window.SITE_PATTERNS;
+  const st = { place: null, raw: null, pat: null, patMsg: '', patCache: new Map(), tables: [], table: null, want: '', cache: new Map(), sugg: [], sel: -1, seq: 0, ask: 0, base: 'osm', listeners: [] };
   const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const fmt = (v, d) => (+v).toLocaleString('en-AU', { minimumFractionDigits: d, maximumFractionDigits: d });
   const llText = (lat, lon) => Math.abs(lat).toFixed(5) + '°S, ' + lon.toFixed(5) + '°E';
@@ -1613,7 +1757,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   // ---------------------------------------------------------------- the design rainfall
   async function fetchIfd() {
     const p = st.place; if (!p || !C.inAus(p.lat, p.lon)) { useRaw(null); return; }
-    const q = C.hubQuery(p.lat, p.lon, C.SETS.ifd), my = ++st.ask;
+    const q = C.hubQuery(p.lat, p.lon, LAYERS), my = ++st.ask;
     if (st.cache.has(q)) return useRaw(st.cache.get(q), 'ARR Data Hub');
     status('<span class="spin"></span>Asking the ARR Data Hub for the IFD at the site…', 'busy');
     try {
@@ -1623,17 +1767,38 @@ svg.leaflet-image-layer.leaflet-interactive path {
       st.cache.set(q, t); useRaw(t, 'ARR Data Hub');
     } catch (e) {
       if (my !== st.ask) return; st.raw = null; st.tables = []; st.table = null; fillSel(); emit();
-      status('<b>The Data Hub could not be reached</b> (' + esc(e.message) + '). <a href="' + esc(C.hubUrl(p.lat, p.lon, C.SETS.ifd)) + '" target="_blank" rel="noopener">Open its results in a new tab</a>, save the page as text (Ctrl + S), then <label class="lnk" for="ifdFile">load the saved file</label>.', 'err');
+      status('<b>The Data Hub could not be reached</b> (' + esc(e.message) + '). <a href="' + esc(C.hubUrl(p.lat, p.lon, LAYERS)) + '" target="_blank" rel="noopener">Open its results in a new tab</a>, save the page as text (Ctrl + S), then <label class="lnk" for="ifdFile">load the saved file</label>.', 'err');
     }
   }
   // the Data Hub's answer (fetched, from a saved file, or from a saved project)
-  function useRaw(raw, from) {
+  function useRaw(raw, from, keepPat) {
     st.raw = raw || null; st.tables = raw ? C.ifdTables(C.parseHub(raw)).filter(t => t.aeps.length && t.durs.length) : [];
     const keep = st.tables.find(t => t.name === st.want) || st.tables.find(t => t.group === 'RECIFD') || st.tables[0] || null; st.table = keep;
     fillSel();
     if (!raw) status(st.place ? '' : 'Find the site first: its design rainfall comes from the ARR Data Hub.', '');
     else if (!st.tables.length) status('The Data Hub sent no IFD table for this point. Is it on land in Australia?', 'err');
     else { const H = C.parseHub(raw); status('IFD from the ' + esc(from || 'ARR Data Hub') + (H.version ? ' (version ' + esc(H.version) + ')' : '') + ' for ' + (H.lat != null ? llText(H.lat, H.lon) : 'the site') + '.', 'ok'); }
+    emit(); if (WANT_TP && !keepPat) fetchPatterns();
+  }
+  // the point temporal patterns for the Data Hub's region (a zip, through the relay), for tools that run the ARR ensemble
+  const tpCode = () => { if (!st.raw) return ''; return C.kv(C.find(C.parseHub(st.raw), 'TP')).code || ''; };
+  const tpUrl = code => C.HUB + 'static/temporal_patterns/Point/Point_' + code + '.zip';
+  async function fetchPatterns() {
+    const code = tpCode(); if (!code) { st.pat = null; st.patMsg = st.raw ? 'The Data Hub sent no temporal pattern region for this point.' : ''; emit(); return; }
+    if (st.pat && st.pat.code === code) return;
+    if (st.patCache.has(code)) { st.pat = st.patCache.get(code); st.patMsg = ''; emit(); return; }
+    st.pat = null; st.patMsg = 'busy'; emit();
+    try {
+      const r = await get(RELAY + 'tp/Point_' + code + '.zip', 60000); if (!r.ok) throw new Error('the relay answered ' + r.status);
+      const P = await window.Hydro.patternsFromZip(new Uint8Array(await r.arrayBuffer())); if (tpCode() !== code) return;
+      st.pat = { code, name: P.name, text: P.text, from: 'ARR Data Hub' }; st.patCache.set(code, st.pat); st.patMsg = '';
+    } catch (e) { if (tpCode() !== code) return; st.pat = null; st.patMsg = 'The temporal patterns could not be fetched (' + e.message + '). <a href="' + esc(tpUrl(code)) + '" target="_blank" rel="noopener">Download Point_' + esc(code) + '.zip</a> from the Data Hub and load it here.'; }
+    emit();
+  }
+  async function loadPatterns(file) {
+    try { const P = await window.Hydro.patternsFromZip(new Uint8Array(await file.arrayBuffer())), code = (/(?:Point_)?([A-Za-z]+)_Increments/i.exec(P.name) || /Point_([A-Za-z]+)/i.exec(file.name) || [])[1] || tpCode();
+      st.pat = { code, name: P.name, text: P.text, from: file.name }; st.patMsg = ''; }
+    catch (e) { st.patMsg = 'That is not the Data Hub\'s temporal pattern zip (' + esc(e.message) + ').'; }
     emit();
   }
   function fillSel() {
@@ -1652,16 +1817,17 @@ svg.leaflet-image-layer.leaflet-interactive path {
     const f = $('ifdFile').files[0]; $('ifdFile').value = ''; if (!f) return; const t = await f.text();
     if (!/\[STARTTXT\]/.test(t)) return status('That is not a saved Data Hub results page: save its results as text (Ctrl + S) and load that file.', 'err');
     const H = C.parseHub(t); if (H.lat != null && (!st.place || Math.hypot(H.lat - st.place.lat, H.lon - st.place.lon) > 0.01)) setPlace({ lat: H.lat, lon: H.lon, from: 'file' }, true, true);
-    if (st.place) st.cache.set(C.hubQuery(st.place.lat, st.place.lon, C.SETS.ifd), t); useRaw(t, 'saved Data Hub file ' + f.name);
+    if (st.place) st.cache.set(C.hubQuery(st.place.lat, st.place.lon, LAYERS), t); useRaw(t, 'saved Data Hub file ' + f.name);
   });
 
   const api = {
     on(f) { st.listeners.push(f); },
-    now() { return { place: st.place, table: st.table, tables: st.tables, raw: st.raw }; },
+    now() { return { place: st.place, table: st.table, tables: st.tables, raw: st.raw, pat: st.pat, patMsg: st.patMsg, tpCode: tpCode(), tpUrl: tpCode() ? tpUrl(tpCode()) : '' }; },
+    loadPatterns, fetchPatterns,
     setPlace, invalidate: () => map.invalidateSize(),
     // for a saved project: the place, the Data Hub's answer and the chosen table, without asking again
-    restore(o) { st.want = o.table || ''; if (o.place) { setPlace(Object.assign({}, o.place), true, true); if (o.place.label) $('q').value = o.place.label; } if (o.raw) useRaw(o.raw, 'saved project'); else if (o.place) fetchIfd(); },
-    save() { return { place: st.place, raw: st.raw, table: st.table ? st.table.name : '' }; },
+    restore(o) { st.want = o.table || ''; if (o.pat && o.pat.text) { st.pat = o.pat; st.patCache.set(o.pat.code, o.pat); } if (o.place) { setPlace(Object.assign({}, o.place), true, true); if (o.place.label) $('q').value = o.place.label; } if (o.raw) useRaw(o.raw, 'saved project', !!(o.pat && o.pat.text)); else if (o.place) fetchIfd(); },
+    save() { return Object.assign({ place: st.place, raw: st.raw, table: st.table ? st.table.name : '' }, WANT_TP && st.pat ? { pat: st.pat } : {}); },
     st
   };
   // a link with a place: ?lat=-27.47&lon=153.02 or ?q=address
@@ -1718,19 +1884,21 @@ svg.leaflet-image-layer.leaflet-interactive path {
   window.Tc = { open, how, text };
 })();
 </script>
-<script>// Holdback: first-pass on-site detention. The PSD from the pre-developed site (rational method, QUDM), the developed site split into the part that
-// drains to the storage and the part that bypasses it, a tank with stacked orifices and an overflow weir, sized and checked by routing the rational
-// method's storms (every duration, 5 minutes to 24 hours) through it.
+<script>// Holdback: first-pass on-site detention. The PSD from the pre-developed site, the developed site split into the part that drains to the storage
+// and the part that bypasses it, a tank with stacked orifices and an overflow weir (and a tailwater, if any), sized and checked by routing storms
+// through it: the rational method's (QUDM, 5 minutes to 24 hours) or the ARR 2019 ensemble (losses, pre-burst and temporal patterns from the Data Hub).
 (function () {
   'use strict';
   const H = window.Hydro, S = window.Site, $ = id => document.getElementById(id);
-  const ITER = '1', MADE = 'Holdback v1.0 (iteration ' + ITER + ')', STORE = 'holdback.project';
+  const ITER = '2', MADE = 'Holdback v1.1 (iteration ' + ITER + ')', STORE = 'holdback.project';
   const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const fmt = (v, d) => v == null || !isFinite(v) ? '' : (+v).toLocaleString('en-AU', { minimumFractionDigits: d, maximumFractionDigits: d });
   const num = v => v === '' || v == null ? NaN : +v;
   const cat = (mode, fi, t) => ({ c: { mode, fi, land: 'medium', perm: 'med', c10: '' }, tc: { kind: 'set', t } });
-  const fresh = () => ({ name: '', job: '', author: '', area: '', osdArea: '', pre: cat('land', '', 10), osd: cat('fi', 0.9, 5), by: cat('fi', 0.3, 5), psd: {},
-    st: { top: 1.2, area: '', len: '', rl: '', cd: 0.6, dmin: 50, wl: 1.0, cw: 1.7, control: ['39', '10', '1'], checks: ['63', '39', '18', '10', '5', '2', '1'] }, ori: [], areaAuto: null, chartId: '1' });
+  const fresh = () => ({ name: '', job: '', author: '', area: '', osdArea: '', pre: cat('land', 0, 10), osd: cat('fi', 0.9, 5), by: cat('fi', 0.3, 5), psd: {}, method: 'rational',
+    arr: { pil: '', pcl: '', iil: 1.5, icl: 0, pre: '1', stat: 'mean', maxDur: '1440' },
+    st: { top: 1.2, area: '', len: '', rl: '', cd: 0.6, dmin: 50, wl: 1.0, cw: 1.7, tw: '', control: ['39', '10', '1'], checks: ['63', '39', '18', '10', '5', '2', '1'] }, ori: [], areaAuto: null, chartId: '1' });
+  const arrOn = () => P.method === 'arr';
   let P = fresh(), last = null;
 
   // ---------------------------------------------------------------- the catchments
@@ -1739,16 +1907,16 @@ svg.leaflet-image-layer.leaflet-interactive path {
   const ROWS = [['pre', 'Whole site, before (for the PSD)'], ['osd', 'Developed: drains to the storage'], ['by', 'Developed: bypasses the storage']];
   const byArea = () => num(P.area) - num(P.osdArea);
   function drawCats() {
-    const h = ['<tr><th class="l">Catchment</th><th>Area (m²)</th><th>fi</th><th class="l">C10 from</th><th>C10</th><th>tc (min)</th></tr>'];
+    const h = ['<tr><th class="l">Catchment</th><th>Area (m²)</th><th>fi</th><th class="l cc">C10 from</th><th class="cc">C10</th><th>tc (min)</th></tr>'];
     for (const [k, name] of ROWS) {
       const r = P[k], m = r.c.mode, area = k === 'pre' ? '<input class="in num" data-f="area" type="number" min="0" step="1" value="' + esc(P.area) + '" placeholder="site m²">' : k === 'osd' ? '<input class="in num" data-f="osdArea" type="number" min="0" step="1" value="' + esc(P.osdArea) + '" placeholder="m²">' : '<span id="byArea" title="The site less the part that drains to the storage"></span>';
       h.push('<tr data-k="' + k + '"><td class="l">' + name + '</td><td class="in-cell ar">' + area + '</td>'
-        + '<td class="in-cell fi"><input class="in num" data-f="fi" type="number" min="0" max="1" step="0.05" value="' + esc(r.c.fi) + '"' + (m !== 'fi' ? ' disabled' : '') + ' placeholder="0-1"></td>'
-        + '<td class="in-cell c10"><select class="in" data-f="mode">' + opt([['fi', 'Fraction impervious (Table 4.5.3)'], ['land', '0% impervious land'], ['set', 'Entered']], m) + '</select>' + (m === 'land' ? '<div class="two"><select class="in" data-f="land">' + opt(LANDS, r.c.land) + '</select><select class="in" data-f="perm">' + opt(PERMS, r.c.perm) + '</select></div>' : '') + '</td>'
-        + '<td class="in-cell" style="width:70px">' + (m === 'set' ? '<input class="in num" data-f="c10" type="number" min="0" max="1" step="0.01" value="' + esc(r.c.c10) + '">' : '<span data-cv="' + k + '"></span>') + '</td>'
+        + '<td class="in-cell fi"><input class="in num" data-f="fi" type="number" min="0" max="1" step="0.05" value="' + esc(r.c.fi) + '"' + (m !== 'fi' && !arrOn() ? ' disabled' : '') + ' placeholder="0-1"></td>'
+        + '<td class="in-cell c10 cc"><select class="in" data-f="mode">' + opt([['fi', 'Fraction impervious (Table 4.5.3)'], ['land', '0% impervious land'], ['set', 'Entered']], m) + '</select>' + (m === 'land' ? '<div class="two"><select class="in" data-f="land">' + opt(LANDS, r.c.land) + '</select><select class="in" data-f="perm">' + opt(PERMS, r.c.perm) + '</select></div>' : '') + '</td>'
+        + '<td class="in-cell cc" style="width:70px">' + (m === 'set' ? '<input class="in num" data-f="c10" type="number" min="0" max="1" step="0.01" value="' + esc(r.c.c10) + '">' : '<span data-cv="' + k + '"></span>') + '</td>'
         + '<td class="in-cell"><div class="tcb"><input class="in num' + (r.tc.kind !== 'set' ? ' auto' : '') + '" data-f="tc" type="number" min="0" step="0.1" value="' + esc(window.Tc.text(r.tc)) + '" title="' + esc(window.Tc.how(r.tc)) + '"><button class="btn sm" type="button" data-tc="' + k + '" title="Build up the tc">⏱</button></div></td></tr>');
     }
-    $('cats').innerHTML = h.join('');
+    $('cats').innerHTML = h.join(''); $('cats').classList.toggle('arr', arrOn()); drawMethod();
     $('psd').innerHTML = '<tr><th class="l">AEP</th>' + H.AEPS.map(a => '<th>' + a.name + (a.ey ? '<span class="sub">' + a.ey + '</span>' : '') + '</th>').join('') + '</tr><tr><td class="l">Pre-developed peak (L/s)</td>' + H.AEPS.map(a => '<td data-pre="' + a.id + '"></td>').join('') + '</tr><tr><td class="l">PSD entered (L/s)</td>' + H.AEPS.map(a => '<td class="in-cell"><input class="in num" data-psd="' + a.id + '" type="number" min="0" step="0.1" value="' + esc(P.psd[a.id] == null ? '' : P.psd[a.id]) + '"></td>').join('') + '</tr>';
     run();
   }
@@ -1763,15 +1931,39 @@ svg.leaflet-image-layer.leaflet-interactive path {
   $('psd').addEventListener('input', e => { const id = e.target.dataset.psd; if (!id) return; if (e.target.value === '') delete P.psd[id]; else P.psd[id] = e.target.value; stale(); run(); });
   for (const [id, f] of [['pName', 'name'], ['pJob', 'job'], ['pBy', 'author']]) $(id).addEventListener('input', () => { P[f] = $(id).value; keep(); });
 
+  // ---------------------------------------------------------------- the method: rational or the ARR ensemble
+  const AR = [['aPil', 'pil'], ['aPcl', 'pcl'], ['aIil', 'iil'], ['aIcl', 'icl'], ['aPre', 'pre'], ['aStat', 'stat'], ['aMax', 'maxDur']];
+  function hubLoss() { const raw = S.now().raw; if (!raw) return null; const L = window.RaindownCore.kv(window.RaindownCore.find(window.RaindownCore.parseHub(raw), 'LOSSES')); const il = num(L['Storm Initial Losses (mm)']), cl = num(L['Storm Continuing Losses (mm/h)']); return isFinite(il) && isFinite(cl) ? { il, cl } : null; }
+  function hubPre() { const raw = S.now().raw; if (!raw) return null; const C2 = window.RaindownCore, b = C2.find(C2.parseHub(raw), 'PREBURST'); return b && C2.isPre(b) ? C2.preTable(b) : null; }
+  function drawMethod() {
+    document.querySelectorAll('#method button').forEach(b => b.classList.toggle('on', b.dataset.m === P.method)); $('arrBox').hidden = !arrOn();
+    $('psdHint').textContent = 'The PSD is the pre-developed site\'s peak flow (the whole site, ' + (arrOn() ? 'by the same ARR ensemble, with its fi as the impervious fraction)' : 'by the rational method)');
+    $('methodHint').textContent = arrOn() ? 'Losses, pre-burst and 10 temporal patterns a duration, from the ARR Data Hub.' : 'C10 and the rational method\'s storms, as QUDM.';
+    for (const [id, f] of AR) $(id).value = P.arr[f] == null ? '' : P.arr[f];
+    const L = hubLoss(); $('aPil').placeholder = L ? 'Data Hub: ' + L.il : 'from the Data Hub'; $('aPcl').placeholder = L ? 'Data Hub: ' + L.cl : 'from the Data Hub';
+    tpInfo();
+  }
+  function tpInfo() {
+    const n = S.now(), el = $('tpInfo'); if (!el) return;
+    const L = hubLoss(); if ($('aPil')) { $('aPil').placeholder = L ? 'Data Hub: ' + L.il : 'from the Data Hub'; $('aPcl').placeholder = L ? 'Data Hub: ' + L.cl : 'from the Data Hub'; }
+    if (n.pat) { const c = H.parsePatterns(n.pat.text).length; el.innerHTML = esc(n.pat.code) + ': ' + c + ' patterns <span class="muted">(' + esc(n.pat.from) + ')</span>'; }
+    else if (n.patMsg === 'busy') el.innerHTML = '<span class="spin"></span>Fetching the ' + esc(n.tpCode) + ' patterns…';
+    else el.innerHTML = n.patMsg || (n.raw ? 'None yet' : 'Find the site first');
+  }
+  $('method').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b || b.dataset.m === P.method) return; P.method = b.dataset.m; stale(); drawCats(); });
+  for (const [id, f] of AR) $(id).addEventListener('input', () => { P.arr[f] = $(id).value; stale(); run(); });
+  $('tpFile').addEventListener('change', () => { const f = $('tpFile').files[0]; $('tpFile').value = ''; if (f) S.loadPatterns(f); });
+
   // ---------------------------------------------------------------- the storage and outlets
-  const ST = [['sTop', 'top'], ['sArea', 'area'], ['sLen', 'len'], ['sRL', 'rl'], ['sCd', 'cd'], ['sDmin', 'dmin'], ['sWL', 'wl'], ['sCw', 'cw']];
+  const ST = [['sTop', 'top'], ['sArea', 'area'], ['sLen', 'len'], ['sRL', 'rl'], ['sCd', 'cd'], ['sDmin', 'dmin'], ['sWL', 'wl'], ['sCw', 'cw'], ['sTw', 'tw']];
   function drawStore() {
     for (const [id, f] of ST) $(id).value = P.st[f] == null ? '' : P.st[f];
     const chips = (el, key) => { $(el).innerHTML = H.AEPS.map(a => '<label class="chip"><input type="checkbox" data-a="' + a.id + '"' + (P.st[key].includes(a.id) ? ' checked' : '') + '>' + a.name + (a.ey ? ' (' + a.ey + ')' : '') + '</label>').join(''); };
-    chips('ctrl', 'control'); chips('chk', 'checks'); areaHint(); drawOri();
+    chips('ctrl', 'control'); chips('chk', 'checks'); areaHint(); drawOri(); twHint();
   }
   function areaHint() { $('sArea').placeholder = P.areaAuto ? 'auto: ' + fmt(P.areaAuto, 1) : 'auto'; }
-  for (const [id, f] of ST) $(id).addEventListener('input', () => { P.st[f] = $(id).value; if (f === 'area' || f === 'top' || f === 'dmin' || f === 'cd') stale(); run(); });
+  for (const [id, f] of ST) $(id).addEventListener('input', () => { P.st[f] = $(id).value; if (f === 'area' || f === 'top' || f === 'dmin' || f === 'cd' || f === 'tw') stale(); if (f === 'tw' || f === 'rl') twHint(); run(); });
+  function twHint() { const t = num(P.st.tw); $('twHint').textContent = isFinite(t) && P.st.tw !== '' ? 'Tailwater ' + fmt(t, 2) + ' m above the floor' + (rl(0) ? ' (RL ' + rl(t) + ')' : '') + ': the outlets below it work against it; nothing flows back into the tank.' : 'Blank for a free outfall. A level here (from the floor) drowns the outlets below it; nothing flows back into the tank.'; }
   for (const [el, key] of [['ctrl', 'control'], ['chk', 'checks']]) $(el).addEventListener('change', e => { const id = e.target.dataset.a; if (!id) return; const L = new Set(P.st[key]); if (e.target.checked) L.add(id); else L.delete(id); P.st[key] = H.AEPS.map(a => a.id).filter(x => L.has(x)); if (key === 'control') stale(); run(); });
   const rl = d => P.st.rl !== '' && isFinite(num(P.st.rl)) ? fmt(num(P.st.rl) + d, 3) : '';
   function drawOri() {
@@ -1783,8 +1975,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
   $('ori').addEventListener('input', e => { const r = e.target.closest('[data-o]'); if (!r) return; const o = P.ori[+r.dataset.o]; o[e.target.dataset.g] = e.target.value; o.aep = ''; r.children[3].textContent = rl(num(o.inv)); r.children[4].textContent = 'entered'; run(); });
   $('ori').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { P.ori.splice(+b.dataset.rm, 1); drawOri(); run(); } });
   $('addOri').addEventListener('click', () => { const top = P.ori.length ? num(P.ori[P.ori.length - 1].inv) + 0.2 : 0; P.ori.push({ d: 100, inv: +(top || 0).toFixed(2), aep: '' }); drawOri(); run(); });
-  // a change to the site or the targets: the auto-sized plan area no longer holds
-  function stale() { if (P.areaAuto) { P.areaAuto = null; areaHint(); $('autoMsg').textContent = 'The inputs changed: auto-size again.'; } }
+  // a change to the site or the targets: say the tank was sized for something else
+  // (the tank already sized stays, and is checked against the new inputs)
+  function stale() { if (P.areaAuto || P.ori.length) $('autoMsg').textContent = 'The inputs changed: the check below is for the tank as it is. Auto-size again to resize it.'; }
 
   // ---------------------------------------------------------------- the site for Hydro
   function siteOf() {
@@ -1793,14 +1986,23 @@ svg.leaflet-image-layer.leaflet-interactive path {
     const A = num(P.area), Ao = num(P.osdArea), Ab = A - Ao;
     if (!(A > 0)) why.push('the site area'); if (!(Ao > 0)) why.push('the area to the storage'); else if (Ab < -1e-9) why.push('an area to the storage no bigger than the site');
     const c = r => ({ mode: r.c.mode, fi: num(r.c.fi), land: r.c.land, perm: r.c.perm, c10: num(r.c.c10) });
-    for (const [k, name] of ROWS) { if (k === 'by' && !(Ab > 0)) continue; const r = P[k]; if (r.c.mode === 'fi' && !(num(r.c.fi) >= 0 && num(r.c.fi) <= 1)) why.push('fi for ' + name.toLowerCase()); if (r.c.mode === 'set' && !(num(r.c.c10) > 0)) why.push('C10 for ' + name.toLowerCase()); if (!(H.tcOf(r.tc) > 0)) why.push('tc for ' + name.toLowerCase()); }
+    const arr = arrOn();
+    for (const [k, name] of ROWS) { if (k === 'by' && !(Ab > 0)) continue; const r = P[k]; if ((r.c.mode === 'fi' || arr) && !(num(r.c.fi) >= 0 && num(r.c.fi) <= 1)) why.push('fi for ' + name.toLowerCase()); if (!arr && r.c.mode === 'set' && !(num(r.c.c10) > 0)) why.push('C10 for ' + name.toLowerCase()); if (!(H.tcOf(r.tc) > 0)) why.push('tc for ' + name.toLowerCase()); }
+    let X = null;
+    if (arr) {
+      const n = S.now(), L = hubLoss(), il = P.arr.pil !== '' ? num(P.arr.pil) : L ? L.il : NaN, cl = P.arr.pcl !== '' ? num(P.arr.pcl) : L ? L.cl : NaN;
+      if (!n.pat) why.push(n.patMsg === 'busy' ? 'the temporal patterns (still coming)' : 'the temporal patterns (load the Data Hub\'s zip)');
+      if (!(il >= 0) || !(cl >= 0)) why.push('the pervious losses (the Data Hub sent none: enter them)'); if (!(num(P.arr.iil) >= 0) || !(num(P.arr.icl) >= 0)) why.push('the impervious losses');
+      if (n.pat) { X = { pats: H.parsePatterns(n.pat.text), pre: hubPre(), loss: { perv: { il, cl }, imp: { il: num(P.arr.iil), cl: num(P.arr.icl) } }, preburst: P.arr.pre !== '0', stat: P.arr.stat, maxDur: num(P.arr.maxDur) || 1440 }; if (!X.pats.length) why.push('temporal patterns the page can read'); }
+    }
     if (why.length) return { why };
-    return { site: { T, area: A, pre: { c: c(P.pre), tc: H.tcOf(P.pre.tc) }, osd: { area: Ao, c: c(P.osd), tc: H.tcOf(P.osd.tc) }, by: Ab > 0.0001 ? { area: Ab, c: c(P.by), tc: H.tcOf(P.by.tc) } : null, psd: P.psd } };
+    const k = (r, area) => ({ area, c: c(r), tc: H.tcOf(r.tc), fi: num(r.c.fi) || 0 });
+    return { site: { T, area: A, pre: k(P.pre, A), osd: k(P.osd, Ao), by: Ab > 0.0001 ? k(P.by, Ab) : null, psd: P.psd, method: arr ? 'arr' : 'rational', arr: X } };
   }
   const areaUsed = () => num(P.st.area) > 0 ? num(P.st.area) : P.areaAuto;
   function designOf() {
     const top = num(P.st.top), A = areaUsed(); if (!(top > 0) || !(A > 0)) return null;
-    return { storage: { kind: 'tank', area: A }, top, outlets: { cd: num(P.st.cd) || 0.6, orifices: P.ori.filter(o => num(o.d) > 0).map(o => ({ d: num(o.d) / 1000, inv: num(o.inv) || 0 })), weir: { L: num(P.st.wl) || 0, cw: num(P.st.cw) || 1.7, crest: top } } };
+    return { storage: { kind: 'tank', area: A }, top, outlets: { cd: num(P.st.cd) || 0.6, orifices: P.ori.filter(o => num(o.d) > 0).map(o => ({ d: num(o.d) / 1000, inv: num(o.inv) || 0 })), weir: { L: num(P.st.wl) || 0, cw: num(P.st.cw) || 1.7, crest: top }, tw: P.st.tw === '' ? null : num(P.st.tw) } };
   }
 
   // ---------------------------------------------------------------- auto-size
@@ -1808,23 +2010,25 @@ svg.leaflet-image-layer.leaflet-interactive path {
     const s = siteOf(); if (!s.site) { $('autoMsg').textContent = 'Fill in ' + s.why.join(', ') + ' first.'; return; }
     if (!(num(P.st.top) > 0)) { $('autoMsg').textContent = 'Fill in the depth to the overflow first.'; return; }
     if (!P.st.control.length) { $('autoMsg').textContent = 'Tick at least one AEP to set an orifice.'; return; }
-    $('autoMsg').innerHTML = '<span class="spin"></span>Sizing…'; document.body.classList.add('busy-on');
+    $('autoMsg').innerHTML = '<span class="spin"></span>Sizing…' + (arrOn() ? ' The ensemble takes a few seconds.' : ''); document.body.classList.add('busy-on');
     setTimeout(() => {
       try {
-        const t0 = performance.now(), R = H.autosize(s.site, { top: num(P.st.top), area: num(P.st.area) > 0 ? num(P.st.area) : '', dMin: (num(P.st.dmin) || 50) / 1000, control: P.st.control, checks: P.st.checks, outlets: { cd: num(P.st.cd) || 0.6, weir: { L: num(P.st.wl) || 0, cw: num(P.st.cw) || 1.7 } } });
+        const t0 = performance.now(), R = H.autosize(s.site, { top: num(P.st.top), area: num(P.st.area) > 0 ? num(P.st.area) : '', dMin: (num(P.st.dmin) || 50) / 1000, control: P.st.control, checks: P.st.checks, outlets: { cd: num(P.st.cd) || 0.6, weir: { L: num(P.st.wl) || 0, cw: num(P.st.cw) || 1.7 }, tw: P.st.tw === '' ? null : num(P.st.tw) } });
         if (!(num(P.st.area) > 0)) P.areaAuto = R.design.storage.area;
         P.ori = R.design.outlets.orifices.map(o => ({ d: Math.round(o.d * 1000), inv: +o.inv.toFixed(2), aep: o.aep }));
         $('autoMsg').textContent = (R.ok ? 'Sized in ' + fmt((performance.now() - t0) / 1000, 1) + ' s.' : 'Could not size it.') + (R.notes.length ? ' ' + R.notes.join(' ') : '');
         drawStore(); run();
       } catch (e) { console.error(e); $('autoMsg').textContent = 'Something went wrong: ' + e.message; }
       finally { document.body.classList.remove('busy-on'); }
-    }, 30);
+    }, 60);
   });
 
   // ---------------------------------------------------------------- the check
   const LS = v => v == null || !isFinite(v) ? '–' : fmt(v * 1000, 1);
-  function run() {
-    keep();
+  let runT = null;
+  function run() { clearTimeout(runT); if (arrOn()) { runT = setTimeout(runNow, 250); keep(); } else runNow(); }
+  function runNow() {
+    keep(); tpInfo();
     const s = siteOf(), T = S.now().table, I10 = T ? H.i10(T) : null;
     // the C10 shown in the catchment table, and the bypass area
     const ba = byArea(); if ($('byArea')) $('byArea').textContent = isFinite(ba) ? fmt(Math.max(ba, 0), 0) : '–';
@@ -1840,18 +2044,20 @@ svg.leaflet-image-layer.leaflet-interactive path {
       + '<div class="' + (fails.length || spills.length ? 'bad' : 'good') + '"><small>Against the PSD</small><b>' + (fails.length ? fails.length + ' AEP' + (fails.length > 1 ? 's' : '') + ' over' : spills.length ? 'Spills' : 'All met') + '</b><small>' + (fails.length ? fails.map(E => E.F.a.name).join(', ') : spills.length ? 'over the weir in ' + spills.map(E => E.F.a.name).join(', ') : P.st.checks.length + ' AEPs checked') + '</small></div></div>';
     h += '<div class="scroll"><table class="t" id="res"><tr><th class="l">AEP</th><th>PSD<span class="sub">L/s</span></th><th>Developed, no OSD<span class="sub">L/s</span></th><th>Developed, with OSD<span class="sub">L/s</span></th><th>Tank outflow<span class="sub">L/s</span></th><th>Bypass<span class="sub">L/s</span></th><th>Critical storm<span class="sub">min</span></th><th>Peak level<span class="sub">m above floor' + (rl(0) ? ' (RL)' : '') + '</span></th><th>Storage used<span class="sub">m³</span></th><th>PSD met</th></tr>';
     for (const E of K) {
-      const c = chk.has(E.F.a.id), q = E.q, hh = E.h, byPk = q ? q.Qby * Math.min(1, q.td / Math.max(E.F.tcB || 5, 1e-9)) : 0;
-      h += '<tr' + (c ? '' : ' class="muted"') + '><td class="l">' + H.aepLabel(E.F.a) + '</td><td>' + LS(E.F.psd) + (E.F.psdGiven ? '<span class="sub">entered</span>' : '') + '</td><td>' + LS(E.unmit) + '</td><td><b>' + LS(q && q.peakT) + '</b></td><td>' + LS(q && q.peakQ) + '</td><td>' + (s.site.by ? LS(byPk) : '–') + '</td><td>' + (q ? fmt(q.td, q.td % 1 ? 1 : 0) : '') + (hh && hh.td !== q.td ? '<span class="sub">level ' + fmt(hh.td, 0) + '</span>' : '') + '</td>'
+      const c = chk.has(E.F.a.id), q = E.q, hh = E.h, byPk = q ? q.peakX : 0;
+      h += '<tr' + (c ? '' : ' class="muted"') + '><td class="l">' + H.aepLabel(E.F.a) + '</td><td>' + LS(E.F.psd) + (E.F.psdGiven ? '<span class="sub">entered</span>' : '') + '</td><td>' + LS(E.unmit) + '</td><td><b>' + LS(q && q.peakT) + '</b></td><td>' + LS(q && q.peakQ) + '</td><td>' + (s.site.by ? LS(byPk) : '–') + '</td><td>' + (q ? fmt(q.td, q.td % 1 ? 1 : 0) : '') + (q && q.repT && q.repT.pat ? '<span class="sub">TP ' + esc(q.repT.pat) + '</span>' : '') + (hh && hh.td !== q.td ? '<span class="sub">level ' + fmt(hh.td, 0) + '</span>' : '') + '</td>'
         + '<td>' + (hh ? fmt(hh.peakH, 3) + (rl(0) ? '<span class="sub">' + rl(hh.peakH) + '</span>' : '') : '') + '</td><td>' + (hh ? fmt(hh.peakV, 1) : '') + '</td><td class="' + (!c ? '' : E.ok && !E.spills ? 'ok' : 'bad') + '">' + (!c ? 'not checked' : E.ok ? (E.spills ? '✓ spills' : '✓') : '✕ ' + LS(q.peakT - E.F.psd) + ' over') + '</td></tr>';
     }
-    h += '</table></div><p class="hint">The site\'s discharge is the tank\'s outflow plus the bypass, the largest over storms of 5 minutes to 24 hours; the critical storm is the one that gives it. Rational method inflows (QUDM), routed through the tank; a free outfall.</p>';
+    const tw = D.outlets.tw, ens = s.site.method === 'arr', st2 = ens ? (s.site.arr.stat === 'median' ? 'median' : 'mean') : '';
+    h += '</table></div><p class="hint">' + (ens ? 'ARR 2019 ensemble: each duration runs the 10 temporal patterns of the AEP\'s band; every figure is the ' + st2 + ' of the 10 peaks, and the critical storm is the duration with the largest ' + st2 + ' site discharge (TP: the pattern nearest that ' + st2 + ', drawn below). PSD: the pre-developed site\'s ' + st2 + ' peak the same way.' : 'The site\'s discharge is the tank\'s outflow plus the bypass, the largest over storms of 5 minutes to 24 hours; the critical storm is the one that gives it. Rational method inflows (QUDM), routed through the tank.') + ' ' + (tw != null ? 'Tailwater ' + fmt(tw, 2) + ' m above the floor.' : 'A free outfall.') + '</p>';
     h += '<h3 class="small" style="margin:12px 0 0;text-transform:uppercase;letter-spacing:.05em">Hydrograph in the critical storm</h3><div class="tabs" id="chartTabs">' + H.AEPS.map(a => '<button type="button" data-c="' + a.id + '"' + (a.id === P.chartId ? ' class="on"' : '') + '>' + a.name + '</button>').join('') + '</div><div id="chart"></div>';
     $('out').innerHTML = h;
     $('chartTabs').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; P.chartId = b.dataset.c; $('chartTabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); drawChart(); keep(); });
     drawChart();
-    const notes = []; if (K.some(E => E.critLast)) notes.push('In some AEPs the tank fills highest in the 24 hour storm: the critical storm may be longer still, so check it in DRAINS.');
+    const notes = []; if (K.some(E => E.h && E.h.td === E.lastStorm && E.h.td >= 60 && E.h.td < (ens ? 4320 : 1440))) notes.push('In some AEPs the tank fills highest in the longest storm run: try a longer one' + (ens ? ' (Longest storm, step 3)' : '') + '.'); else if (K.some(E => E.critLast)) notes.push('In some AEPs the tank fills highest in the 24 hour storm: the critical storm may be longer still, so check it in DRAINS.');
+    if (tw != null && D.outlets.orifices.length && D.outlets.orifices.every(o => o.inv + o.d <= tw + 1e-9)) notes.push('Every orifice is under the tailwater.');
     if (spills.length) notes.push('The overflow weir runs in the ' + spills.map(E => E.F.a.name).join(', ') + ' AEP: make the tank bigger or deeper unless that is meant.');
-    if (s.site.by && K.some(E => E.F.psd <= (E.q ? E.q.Qby : 0))) notes.push('The bypass alone is at or over the PSD in some AEPs: send more of the site to the tank.');
+    if (s.site.by && K.some(E => E.F.psd <= (E.q ? E.q.peakX : 0))) notes.push('The bypass alone is at or over the PSD in some AEPs: send more of the site to the tank.');
     if (num(P.st.area) > 0 && P.areaAuto == null && !P.ori.length) notes.push('Add the orifices, or auto-size.');
     $('msg').textContent = notes.join(' ');
   }
@@ -1866,7 +2072,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
   // ---------------------------------------------------------------- the chart (SVG): flows, the PSD and the level
   function chartSvg(id, w, hgt) {
-    if (!last || !last.D) return ''; const C = H.chart(last.s.site, last.D, id); if (!C || !C.r || !C.r.series) return '<p class="hint">No storm for this AEP.</p>';
+    if (!last || !last.D) return ''; const C = H.chart(last.s.site, last.D, id, last.K); if (!C || !C.r || !C.r.series) return '<p class="hint">No storm for this AEP.</p>';
     const s = C.r.series, F = C.F, n = s.t.length, tMax = s.t[n - 1], tot = s.o.map((v, i) => v + s.x[i]);
     const qMax = Math.max(...s.i, ...tot, F.psd, 1e-6) * 1.08 * 1000, hMax = Math.max(last.D.top * 1.05, ...s.h) ;
     const W = w || 860, Hh = hgt || 300, m = { l: 52, r: 52, t: 14, b: 58 }, pw = W - m.l - m.r, ph = Hh - m.t - m.b;
@@ -1888,7 +2094,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       + '<path d="' + path(s.o, Y) + '" fill="none" stroke="#a4532c" stroke-width="2"/>'
       + '<path d="' + path(tot, Y) + '" fill="none" stroke="#000" stroke-width="2.2"/>'
       + '<text x="' + (m.l - 40) + '" y="' + (m.t + ph / 2) + '" transform="rotate(-90 ' + (m.l - 40) + ' ' + (m.t + ph / 2) + ')" text-anchor="middle">Flow (L/s)</text><text x="' + (m.l + pw + 42) + '" y="' + (m.t + ph / 2) + '" transform="rotate(90 ' + (m.l + pw + 42) + ' ' + (m.t + ph / 2) + ')" text-anchor="middle" fill="#3b6ea5">Level (m)</text>'
-      + '<text x="' + (m.l + pw / 2) + '" y="' + (m.t + ph + 32) + '" text-anchor="middle">Time (min), ' + H.aepLabel(F.a) + ', ' + fmt(C.r.td, 0) + ' minute storm</text>'
+      + '<text x="' + (m.l + pw / 2) + '" y="' + (m.t + ph + 32) + '" text-anchor="middle">Time (min), ' + H.aepLabel(F.a) + ', ' + fmt(C.td, 0) + ' minute storm' + (C.pat ? ', temporal pattern ' + esc(C.pat) : '') + '</text>'
       + legend(m.l, Hh - 12, [['#999', 'Inflow to the tank'], ['#a4532c', 'Tank outflow']].concat(last.s.site.by ? [['#c9a227', 'Bypass']] : []).concat([['#000', 'Site discharge'], ['#3b6ea5', 'Level']])) + '</svg>';
   }
   function legend(x, y, items) { return '<g transform="translate(' + x + ' ' + y + ')">' + items.map((it, i) => '<g transform="translate(' + i * 135 + ' 0)"><line x1="0" x2="18" y1="-4" y2="-4" stroke="' + it[0] + '" stroke-width="2.4"/><text x="23" y="0">' + it[1] + '</text></g>').join('') + '</g>'; }
@@ -1910,19 +2116,23 @@ svg.leaflet-image-layer.leaflet-interactive path {
     const head = ['Depth (m)'].concat(hasRL ? ['RL (m AHD)'] : [], ['Storage (m3)'], D.outlets.orifices.map((o, i) => 'Orifice ' + (i + 1) + ' ' + Math.round(o.d * 1000) + ' mm (m3/s)'), ['Weir (m3/s)', 'Outflow (m3/s)', 'Outflow (L/s)']);
     return [head].concat(T.map(r => [r.h.toFixed(2)].concat(hasRL ? [(base + r.h).toFixed(3)] : [], [r.v.toFixed(2)], r.parts.map(x => x.toFixed(5)), [r.w.toFixed(5), r.q.toFixed(5), (r.q * 1000).toFixed(1)])));
   }
-  $('sst').addEventListener('click', () => { if (!last || !last.D) return flash('Size the tank first.'); const p = S.now().place || {}; save([['Holdback: stage, storage and discharge'], ['Site', p.label || ''], ['Tank plan area (m2)', last.D.storage.area], ['Overflow weir crest (m above floor)', last.D.top], []].concat(stage()).map(r => r.map(q).join(',')).join('\r\n') + '\r\n', 'Holdback_stage-storage_' + tidy(P.name || p.label) + '.csv', 'text/csv'); });
+  $('sst').addEventListener('click', () => { if (!last || !last.D) return flash('Size the tank first.'); const p = S.now().place || {}; save([['Holdback: stage, storage and discharge'], ['Site', p.label || ''], ['Tank plan area (m2)', last.D.storage.area], ['Overflow weir crest (m above floor)', last.D.top], ['Outflows for a free outfall (no tailwater)'], []].concat(stage()).map(r => r.map(q).join(',')).join('\r\n') + '\r\n', 'Holdback_stage-storage_' + tidy(P.name || p.label) + '.csv', 'text/csv'); });
   $('print').addEventListener('click', () => { if (!last || !last.K) return flash('Size the tank first.'); report(); window.print(); });
   function report() {
     const L = last, p = S.now().place || {}, T = S.now().table, HB = window.RaindownCore.parseHub(S.now().raw || ''), d = new Date(), D = L.D, tank = tankDims(D), site = L.s.site, I10 = H.i10(T);
     const kv = a => '<dl class="kv">' + a.map(([k, v]) => '<dt>' + k + '</dt><dd>' + v + '</dd>').join('') + '</dl>';
-    const cRow = (name, r, area) => { const C = H.c10(r.c, I10); return '<tr><td class="l">' + name + '</td><td>' + fmt(area, 0) + '</td><td>' + (r.c.mode === 'fi' ? fmt(r.c.fi, 2) : '') + '</td><td>' + fmt(C.c10, 2) + '</td><td class="l" style="white-space:normal">' + esc(C.how) + '</td><td>' + fmt(Math.max(r.tc, 5), 1) + '</td></tr>'; };
+    const ens = site.method === 'arr', X = site.arr, stn = ens && X.stat === 'median' ? 'median' : 'mean';
+    const cRow = (name, r, area) => { if (ens) return '<tr><td class="l">' + name + '</td><td>' + fmt(area, 0) + '</td><td>' + fmt(r.fi, 2) + '</td><td>' + fmt(Math.max(r.tc, 5), 1) + '</td></tr>'; const C = H.c10(r.c, I10); return '<tr><td class="l">' + name + '</td><td>' + fmt(area, 0) + '</td><td>' + (r.c.mode === 'fi' ? fmt(r.c.fi, 2) : '') + '</td><td>' + fmt(C.c10, 2) + '</td><td class="l" style="white-space:normal">' + esc(C.how) + '</td><td>' + fmt(Math.max(r.tc, 5), 1) + '</td></tr>'; };
     let h = '<div class="rhead"><h1>' + document.querySelector('h1').innerHTML + '</h1><div class="meta"><b>On-site detention: preliminary sizing</b><br>' + esc(P.name || p.label || '') + (P.job ? '<br>Job ' + esc(P.job) : '') + '<br>' + d.toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' }) + (P.author ? ' · ' + esc(P.author) : '') + '</div></div>';
     h += '<h2>Site and design rainfall</h2>' + kv([['Site', esc(p.label || '')], ['Latitude, longitude', p.lat != null ? p.lat.toFixed(5) + ', ' + p.lon.toFixed(5) : ''], ['IFD', esc(T.name) + ' (ARR Data Hub' + (HB.version ? ' ' + esc(HB.version) : '') + ')'], ['<sup>1</sup>I<sub>10</sub>', fmt(I10, 1) + ' mm/h']]);
-    h += '<h2>Catchments</h2><table class="t"><tr><th class="l">Catchment</th><th>Area (m²)</th><th>fi</th><th>C10</th><th class="l">C10 from</th><th>tc (min)</th></tr>' + cRow('Whole site, before (PSD)', site.pre, site.area) + cRow('Developed: to the tank', site.osd, site.osd.area) + (site.by ? cRow('Developed: bypassing the tank', site.by, site.by.area) : '') + '</table>';
-    h += '<h2>Tank</h2>' + kv([['Plan area', fmt(D.storage.area, 1) + ' m² (' + tank.dims + ')'], ['Depth to the overflow weir', fmt(D.top, 2) + ' m' + (rl(0) ? ' (floor RL ' + rl(0) + ', weir RL ' + rl(D.top) + ')' : '')], ['Volume to the overflow weir', fmt(tank.vol, 1) + ' m³']].concat(D.outlets.orifices.map((o, i) => ['Orifice ' + (i + 1), Math.round(o.d * 1000) + ' mm diameter, invert ' + fmt(o.inv, 2) + ' m above the floor' + (rl(0) ? ' (RL ' + rl(o.inv) + ')' : '') + (P.ori[i] && P.ori[i].aep ? ', set by the ' + H.aepLabel(H.aepById(P.ori[i].aep)) : '')]), [['Overflow weir', D.outlets.weir.L > 0 ? fmt(D.outlets.weir.L * 1000, 0) + ' mm long, crest ' + fmt(D.top, 2) + ' m above the floor' + (rl(0) ? ' (RL ' + rl(D.top) + ')' : '') + ', C<sub>w</sub> ' + fmt(D.outlets.weir.cw, 2) : 'none'], ['Orifice C<sub>d</sub>', fmt(D.outlets.cd, 2)]]));
-    h += '<h2>Peak flows</h2><table class="t"><tr><th class="l">AEP</th><th>PSD (L/s)</th><th>Developed, no OSD (L/s)</th><th>Developed, with OSD (L/s)</th><th>Critical storm (min)</th><th>Peak level (m)</th><th>Storage used (m³)</th><th>PSD met</th></tr>' + L.K.map(E => '<tr><td class="l">' + H.aepLabel(E.F.a) + '</td><td>' + LS(E.F.psd) + (E.F.psdGiven ? ' (entered)' : '') + '</td><td>' + LS(E.unmit) + '</td><td><b>' + LS(E.q.peakT) + '</b></td><td>' + fmt(E.q.td, 0) + '</td><td>' + fmt(E.h.peakH, 3) + '</td><td>' + fmt(E.h.peakV, 1) + '</td><td>' + (P.st.checks.includes(E.F.a.id) ? (E.ok && !E.spills ? 'yes' : E.ok ? 'yes, spills' : 'no') : 'not checked') + '</td></tr>').join('') + '</table>';
+    if (ens) { const n = S.now(), np = X.pats.filter(q2 => q2.dur <= X.maxDur).length; h += '<h2>ARR 2019 design storms</h2>' + kv([['Temporal patterns', esc(n.pat ? n.pat.code : '') + ' point patterns (' + np + ' up to ' + fmt(X.maxDur / 60, 0) + ' hours, 10 a duration and AEP band)'], ['Pervious losses', 'storm IL ' + fmt(X.loss.perv.il, 1) + ' mm, CL ' + fmt(X.loss.perv.cl, 1) + ' mm/h' + (P.arr.pil === '' && P.arr.pcl === '' ? ' (ARR Data Hub storm losses)' : '')], ['Effective impervious losses', 'storm IL ' + fmt(X.loss.imp.il, 1) + ' mm, CL ' + fmt(X.loss.imp.cl, 1) + ' mm/h'], ['Pre-burst', X.preburst ? (X.pre ? 'median pre-burst (ARR Data Hub ratios) taken off the storm initial losses' : 'none from the Data Hub: none taken off') : 'not taken off'], ['Ensemble', 'the ' + stn + ' of the patterns\' peaks at each duration; the critical duration has the largest']]); }
+    h += '<h2>Catchments</h2><table class="t"><tr><th class="l">Catchment</th><th>Area (m²)</th><th>fi</th>' + (ens ? '' : '<th>C10</th><th class="l">C10 from</th>') + '<th>tc (min)</th></tr>' + cRow('Whole site, before (PSD)', site.pre, site.area) + cRow('Developed: to the tank', site.osd, site.osd.area) + (site.by ? cRow('Developed: bypassing the tank', site.by, site.by.area) : '') + '</table>';
+    h += '<h2>Tank</h2>' + kv([['Plan area', fmt(D.storage.area, 1) + ' m² (' + tank.dims + ')'], ['Depth to the overflow weir', fmt(D.top, 2) + ' m' + (rl(0) ? ' (floor RL ' + rl(0) + ', weir RL ' + rl(D.top) + ')' : '')], ['Volume to the overflow weir', fmt(tank.vol, 1) + ' m³']].concat(D.outlets.orifices.map((o, i) => ['Orifice ' + (i + 1), Math.round(o.d * 1000) + ' mm diameter, invert ' + fmt(o.inv, 2) + ' m above the floor' + (rl(0) ? ' (RL ' + rl(o.inv) + ')' : '') + (P.ori[i] && P.ori[i].aep ? ', set by the ' + H.aepLabel(H.aepById(P.ori[i].aep)) : '')]), [['Overflow weir', D.outlets.weir.L > 0 ? fmt(D.outlets.weir.L * 1000, 0) + ' mm long, crest ' + fmt(D.top, 2) + ' m above the floor' + (rl(0) ? ' (RL ' + rl(D.top) + ')' : '') + ', C<sub>w</sub> ' + fmt(D.outlets.weir.cw, 2) : 'none'], ['Orifice C<sub>d</sub>', fmt(D.outlets.cd, 2)], ['Tailwater', D.outlets.tw != null ? fmt(D.outlets.tw, 2) + ' m above the floor' + (rl(0) ? ' (RL ' + rl(D.outlets.tw) + ')' : '') : 'none (a free outfall)']]));
+    h += '<h2>Peak flows</h2><table class="t"><tr><th class="l">AEP</th><th>PSD (L/s)</th><th>Developed, no OSD (L/s)</th><th>Developed, with OSD (L/s)</th><th>Critical storm (min)</th><th>Peak level (m)</th><th>Storage used (m³)</th><th>PSD met</th></tr>' + L.K.map(E => '<tr><td class="l">' + H.aepLabel(E.F.a) + '</td><td>' + LS(E.F.psd) + (E.F.psdGiven ? ' (entered)' : '') + '</td><td>' + LS(E.unmit) + '</td><td><b>' + LS(E.q.peakT) + '</b></td><td>' + fmt(E.q.td, 0) + (E.q.repT && E.q.repT.pat ? ' (TP ' + esc(E.q.repT.pat) + ')' : '') + '</td><td>' + fmt(E.h.peakH, 3) + '</td><td>' + fmt(E.h.peakV, 1) + '</td><td>' + (P.st.checks.includes(E.F.a.id) ? (E.ok && !E.spills ? 'yes' : E.ok ? 'yes, spills' : 'no') : 'not checked') + '</td></tr>').join('') + '</table>';
     h += '<h2>Critical storm, ' + H.aepLabel(H.aepById(P.chartId)) + '</h2>' + chartSvg(P.chartId, 760, 280);
-    h += '<h2>Method</h2><p>PSD: the pre-developed peak flow of the whole site by the rational method to QUDM (Q = C<sub>y</sub> I A / 360, C<sub>y</sub> = F<sub>y</sub> × C10 at most 1.0, C10 from QUDM Table 4.5.3 or the 0% impervious land table, I at tc from the IFD, tc at least 5 minutes), unless entered. Developed inflows: the rational method\'s trapezoidal hydrograph for storms of 5 minutes to 24 hours (rising over tc, holding to the storm\'s end, falling over tc; a storm shorter than tc gives the part of the peak it can). The tank inflow is routed through the tank by the storage-indication (modified Puls) method; orifices Q = C<sub>d</sub> A √(2gh) to the orifice centre (part full: the wet segment, head half its depth), the overflow weir Q = C<sub>w</sub> L h<sup>1.5</sup>; a free outfall. The site\'s discharge is the tank outflow plus the bypass hydrograph; its peak over all storms is checked against the PSD.</p><p class="fine">A first pass to size the tank before a DRAINS model: it has no losses, temporal patterns or tailwater, and the rational method hydrograph is a simplification. Check every figure against what the council or the job asks for. ' + MADE + ', ' + d.toLocaleString('en-AU') + '. Design rainfall: ARR Data Hub, Bureau of Meteorology (CC BY 4.0).</p>';
+    const twTxt = D.outlets.tw != null ? 'A fixed tailwater ' + fmt(D.outlets.tw, 2) + ' m above the floor: each orifice works on the head above its centre or the tailwater, whichever is higher (never more than freely), a drowned weir by Villemonte\'s reduction, and nothing flows back into the tank.' : 'A free outfall.';
+    h += ens ? '<h2>Method</h2><p>ARR 2019 (Book 2 and Book 5): for each AEP and each duration from 10 minutes to ' + fmt(X.maxDur / 60, 0) + ' hours, the 10 point temporal patterns of the AEP\'s band (frequent, intermediate or rare) applied to the IFD depth. Losses: initial loss then continuing loss, on the effective impervious fraction (fi) and the pervious rest; the burst initial loss is the storm initial loss less the median pre-burst (never below zero). Each surface\'s rainfall excess becomes flow by the time-area method over the catchment\'s tc (a linear time-area diagram). PSD: the whole site before development, the same way, unless entered. The tank inflow is routed through the tank by the storage-indication (modified Puls) method; the orifices Q = C<sub>d</sub> A √(2gh) to the orifice centre (part full: the wet segment, head half its depth), the overflow weir Q = C<sub>w</sub> L h<sup>1.5</sup>. ' + twTxt + ' The site\'s discharge is the tank outflow plus the bypass. Every figure is the ' + stn + ' of the 10 patterns\' peaks at a duration; the critical duration has the largest.</p><p class="fine">A first pass to size the tank before a DRAINS model: one tc a catchment, no areal reduction (small catchments) and a fixed tailwater. Check every figure against what the council or the job asks for. ' + MADE + ', ' + d.toLocaleString('en-AU') + '. Design rainfall, losses, pre-burst and temporal patterns: ARR Data Hub (CC BY 4.0).</p>'
+      : '<h2>Method</h2><p>PSD: the pre-developed peak flow of the whole site by the rational method to QUDM (Q = C<sub>y</sub> I A / 360, C<sub>y</sub> = F<sub>y</sub> × C10 at most 1.0, C10 from QUDM Table 4.5.3 or the 0% impervious land table, I at tc from the IFD, tc at least 5 minutes), unless entered. Developed inflows: the rational method\'s trapezoidal hydrograph for storms of 5 minutes to 24 hours (rising over tc, holding to the storm\'s end, falling over tc; a storm shorter than tc gives the part of the peak it can). The tank inflow is routed through the tank by the storage-indication (modified Puls) method; orifices Q = C<sub>d</sub> A √(2gh) to the orifice centre (part full: the wet segment, head half its depth), the overflow weir Q = C<sub>w</sub> L h<sup>1.5</sup>. ' + twTxt + ' The site\'s discharge is the tank outflow plus the bypass hydrograph; its peak over all storms is checked against the PSD.</p><p class="fine">A first pass to size the tank before a DRAINS model: it has no losses or temporal patterns, and the rational method hydrograph is a simplification. Check every figure against what the council or the job asks for. ' + MADE + ', ' + d.toLocaleString('en-AU') + '. Design rainfall: ARR Data Hub, Bureau of Meteorology (CC BY 4.0).</p>';
     const st = stage(), every = st.slice(1).filter((r, i) => i % 2 === 0);
     h += '<h2>Stage, storage and discharge</h2><table class="t"><tr>' + st[0].map(x => '<th>' + esc(x.replace('(m3/s)', '(L/s)').replace('(m3)', '(m³)')) + '</th>').join('') + '</tr>' + every.map(r => '<tr>' + r.map((v, i) => '<td>' + (/m3\/s/.test(st[0][i]) ? fmt(+v * 1000, 1) : v) + '</td>').join('') + '</tr>').join('') + '</table>';
     $('report').innerHTML = h;
@@ -1931,7 +2141,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   // ---------------------------------------------------------------- save, open, and keep the work in this browser
   function keep() { try { localStorage.setItem(STORE, JSON.stringify({ P, site: S.save() })); } catch (e) { /* nothing kept */ } }
   function load(o) {
-    if (!o || !o.P) return false; const f = fresh(); P = Object.assign(f, o.P); P.st = Object.assign(f.st, o.P.st || {}); P.psd = o.P.psd || {}; P.ori = o.P.ori || [];
+    if (!o || !o.P) return false; const f = fresh(), d0 = fresh(); P = Object.assign(f, o.P); P.st = Object.assign(d0.st, o.P.st || {}); P.arr = Object.assign(d0.arr, o.P.arr || {}); P.psd = o.P.psd || {}; P.ori = o.P.ori || []; P.method = o.P.method === 'arr' ? 'arr' : 'rational';
     $('pName').value = P.name || ''; $('pJob').value = P.job || ''; $('pBy').value = P.author || ''; restoring = true; try { if (o.site) S.restore(o.site); } finally { restoring = false; } drawCats(); drawStore(); run(); return true;
   }
   $('save').addEventListener('click', () => { const s = S.save(); save(JSON.stringify({ tool: 'Holdback', version: 1, made: MADE, saved: new Date().toISOString(), P, site: s }, null, 1), 'Holdback_' + tidy(P.name || (s.place && s.place.label)) + '.json', 'application/json'); flash('Saved: open it again with Open.'); });
@@ -1940,7 +2150,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
   // a new site or IFD table: the auto-sized plan area no longer holds (not when a saved project is opened)
   let ifdKey = null, restoring = false;
-  S.on(n => { const k = (n.table ? n.table.name : '') + '|' + (n.raw || '').length + '|' + (n.place ? n.place.lat.toFixed(5) + ',' + n.place.lon.toFixed(5) : ''); if (ifdKey !== null && k !== ifdKey && !restoring) stale(); ifdKey = k; run(); });
+  S.on(n => { const k = (n.table ? n.table.name : '') + '|' + (n.raw || '').length + '|' + (n.place ? n.place.lat.toFixed(5) + ',' + n.place.lon.toFixed(5) : ''); if (ifdKey !== null && k !== ifdKey && !restoring) stale(); ifdKey = k; tpInfo(); run(); });
   let kept = null; try { kept = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { kept = null; }
   const u = new URLSearchParams(location.search);
   if (!(kept && !u.has('lat') && !u.has('q') && load(kept))) { drawCats(); drawStore(); }

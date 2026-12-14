@@ -23,6 +23,7 @@ __BASE_CSS__
   .sum div.bad { border-color:var(--err); background:#fdf0ef; } .sum div.good { border-color:var(--ok); background:#eef6ee; }
   #chart svg { width:100%; height:auto; display:block; } #chartTabs { margin:6px 0; }
   .busy-on { opacity:.55; pointer-events:none; }
+  #cats.arr .cc { display:none; } #arrBox[hidden] { display:none; }
   @media (max-width:900px) { .stor, .sum { grid-template-columns:repeat(2, minmax(0,1fr)); } .proj { grid-template-columns:1fr; } }
 </style>
 </head>
@@ -30,7 +31,7 @@ __BASE_CSS__
 __GATE_BODY__
 <header>
   <div class="tbox"><h1>__MARK__<span><b>Hold</b><span class="lt">back</span></span></h1></div>
-  <div class="sbox">First-pass on-site detention: the PSD from the pre-developed site, then a tank and its orifices sized by routing rational method storms through it. For the final design, model it in DRAINS.</div>
+  <div class="sbox">First-pass on-site detention: the PSD from the pre-developed site, then a tank and its orifices sized by routing storms through it: the rational method's, or the ARR 2019 ensemble with losses and temporal patterns. For the final design, model it in DRAINS.</div>
   <a class="tb" href="https://jamesblyth85-dev.github.io/toolbelt/" title="All the PBG civil tools">PBG Civil Toolbelt</a>
 </header>
 <div class="wrap">
@@ -45,8 +46,22 @@ __SIDE__
         <label class="field"><span>Job no.</span><input class="in" id="pJob"></label>
         <label class="field"><span>Prepared by</span><input class="in" id="pBy"></label>
       </div>
+      <div class="row" style="margin-bottom:8px;align-items:center"><div class="tabs" id="method"><button type="button" data-m="rational">Rational method (QUDM)</button><button type="button" data-m="arr">ARR 2019 ensemble</button></div><span class="hint" id="methodHint" style="margin:0"></span></div>
       <div class="scroll"><table class="t" id="cats"></table></div>
-      <p class="hint">The PSD is the pre-developed site's peak flow (the whole site, by the rational method), unless you enter the council's below. The part of the developed site that doesn't drain to the storage goes straight out, and counts against the PSD.</p>
+      <div id="arrBox" hidden>
+        <div class="stor" style="margin-top:10px">
+          <label class="field"><span>Pervious storm IL (mm)</span><input class="in num" id="aPil" type="number" min="0" step="0.5"></label>
+          <label class="field"><span>Pervious CL (mm/h)</span><input class="in num" id="aPcl" type="number" min="0" step="0.1"></label>
+          <label class="field"><span>Impervious storm IL (mm)</span><input class="in num" id="aIil" type="number" min="0" step="0.1"></label>
+          <label class="field"><span>Impervious CL (mm/h)</span><input class="in num" id="aIcl" type="number" min="0" step="0.1"></label>
+          <label class="field"><span>Pre-burst</span><select class="in" id="aPre"><option value="1">Take off the median</option><option value="0">Leave it on</option></select></label>
+          <label class="field"><span>Ensemble statistic</span><select class="in" id="aStat"><option value="mean">Mean of the patterns</option><option value="median">Median of the patterns</option></select></label>
+          <label class="field"><span>Longest storm</span><select class="in" id="aMax"><option value="120">2 hours</option><option value="360">6 hours</option><option value="720">12 hours</option><option value="1440">24 hours</option><option value="4320">72 hours</option></select></label>
+          <div class="field"><span>Temporal patterns</span><div id="tpInfo" class="small"></div><label class="lnk small" for="tpFile">Load a pattern zip</label><input type="file" id="tpFile" accept=".zip,application/zip" hidden></div>
+        </div>
+        <p class="hint">Pervious areas take the Data Hub's storm losses (rural losses, as ARR Book 5 says for pervious urban areas; leave the boxes empty to use them), the effective impervious area 1.5 mm and 0 mm/h. The median pre-burst comes off the storm initial losses (never below zero). fi is the effective impervious fraction. Each duration runs the 10 point temporal patterns of the AEP's band; the critical duration is the one with the largest mean (or median).</p>
+      </div>
+      <p class="hint"><span id="psdHint">The PSD is the pre-developed site's peak flow (the whole site, by the rational method)</span>, unless you enter the council's below. The part of the developed site that doesn't drain to the storage goes straight out, and counts against the PSD.</p>
       <details class="more" id="psdBox"><summary>PSD from the council or a model (optional)</summary><div class="scroll"><table class="t" id="psd"></table></div><p class="hint">Leave a box empty to use the pre-developed peak.</p></details>
     </section>
     <section class="box">
@@ -60,6 +75,8 @@ __SIDE__
         <label class="field"><span>Smallest orifice (mm)</span><input class="in num" id="sDmin" type="number" min="10" step="5"></label>
         <label class="field"><span>Overflow weir length (m)</span><input class="in num" id="sWL" type="number" min="0" step="0.1"></label>
         <label class="field"><span>Weir coefficient</span><input class="in num" id="sCw" type="number" min="1" max="2.2" step="0.01"></label>
+        <label class="field"><span>Tailwater (m above floor)</span><input class="in num" id="sTw" type="number" step="0.01" placeholder="free outfall" title="A fixed level downstream (the outlet pit's or the receiving pipe's water level): the orifices and the weir work against it"></label>
+        <div class="field" style="grid-column:span 3"><span>&nbsp;</span><span class="hint" id="twHint" style="margin:0">Blank for a free outfall. A level here (from the floor) drowns the outlets below it; nothing flows back into the tank.</span></div>
         <div class="field full"><span>Orifices set by (one orifice each, lowest first)</span><div class="chips" id="ctrl"></div></div>
         <div class="field full"><span>Must meet the PSD in</span><div class="chips" id="chk"></div></div>
       </div>
@@ -77,12 +94,13 @@ __SIDE__
 __TC_DLG__
 <div id="report" class="rep"></div>
 <footer>
-  <p>Rainfall: <a href="https://data.arr-software.org/">ARR Data Hub</a>, Bureau of Meteorology (CC BY 4.0). Method: Queensland Urban Drainage Manual (QUDM) rational method, storms routed through the storage. Map: © State of Queensland (CC BY 4.0), © OpenStreetMap contributors. A first pass, not the final design: check every figure against what the council or the job asks for. No warranty is given.</p>
-  <p>Holdback v1.0 · iteration __ITER__ · Developed by James Blyth using Claude.</p>
+  <p>Rainfall: <a href="https://data.arr-software.org/">ARR Data Hub</a>, Bureau of Meteorology (CC BY 4.0). Method: Queensland Urban Drainage Manual (QUDM) rational method or ARR 2019 (losses, pre-burst and temporal patterns from the ARR Data Hub), storms routed through the storage. Map: © State of Queensland (CC BY 4.0), © OpenStreetMap contributors. A first pass, not the final design: check every figure against what the council or the job asks for. No warranty is given.</p>
+  <p>Holdback v1.1 · iteration __ITER__ · Developed by James Blyth using Claude.</p>
 </footer>
 <script>__LEAFLET_JS__</script>
 <script>__CORE__</script>
 <script>__HYDRO__</script>
+<script>window.SITE_LAYERS = ['BoMIFD', 'AllIFDDatasets', 'TemporalPatterns', 'StormLosses', 'Preburst']; window.SITE_PATTERNS = true;</script>
 <script>__SITE__</script>
 <script>__TC__</script>
 <script>__APP__</script>

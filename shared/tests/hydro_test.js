@@ -59,9 +59,59 @@ const ck = H.check(site, A.design); ok(ck.every(E => E.ok && !E.spills), 'every 
 ok(A.design.outlets.orifices.length === 3 && A.design.outlets.orifices.every((o, i, L) => !i || o.inv > L[i - 1].inv), 'three orifices, stacked');
 ok(Math.max(...ck.map(E => E.h.peakH)) <= 1.2 && Math.max(...ck.map(E => E.h.peakH)) > 1.1, 'the rarest storm nearly fills it');
 const smaller = H.autosize(site, Object.assign({}, D0, { area: A.design.storage.area * 0.95 })); ok(!smaller.ok, '5% smaller does not work');
-ok(ck.every(E => Math.abs(E.h.vin - E.h.vout - E.h.endV) < 1e-6), 'mass balance in every storm');
+ok(ck.every(E => Math.abs(E.h.repH.vin - E.h.repH.vout - E.h.repH.endV) < 1e-6), 'mass balance in every storm');
 const noByp = H.autosize(Object.assign({}, site, { osd: Object.assign({}, site.osd, { area: 2000 }), by: null }), D0); ok(noByp.ok && noByp.design.storage.area < A.design.storage.area * 1.3, 'the whole site to the tank works too');
 const over = H.autosize(Object.assign({}, site, { psd: { 1: 20 } }), D0); ok(!over.ok && /bypass/.test(over.notes.join(' ')), 'a bypass over the PSD on its own: said so');
 const easy = H.autosize(Object.assign({}, site, { psd: { 63: 999, 39: 999, 18: 999, 10: 999, 5: 999, 2: 999, 1: 999 } }), D0); ok(easy.ok && easy.design.outlets.orifices.length === 0 && /needs no storage/.test(easy.notes.join(' ')), 'nothing to hold back: no orifices');
 const st = H.stageTable(A.design, 0.1, 1.5); ok(st[0].q === 0 && st.every((r, i) => !i || r.q >= st[i - 1].q) && st.find(r => r.h === 1.3).w > 0, 'stage-storage-discharge rises, the weir from its crest');
-console.log('hydro: ' + n + ' checks passed');
+
+// ---- tailwater
+{ const d = 0.2, cd = 0.6, A = Math.PI * d * d / 4;
+  near(H.orificeTW(d, 0, 1, null, cd), H.orificeQ(d, 1, cd), 1e-12, 'no tailwater: free');
+  near(H.orificeTW(d, 0.5, 1, 0.3, cd), H.orificeQ(d, 0.5, cd), 1e-12, 'a tailwater below the orifice: free');
+  near(H.orificeTW(d, 0, 1, 0.6, cd), cd * A * Math.sqrt(2 * 9.81 * 0.4), 1e-12, 'drowned: the head is upstream less tailwater');
+  near(H.orificeTW(d, 0, 1, 0.05, cd), H.orificeQ(d, 1, cd), 1e-12, 'a tailwater below the centre: the centre still sets the head');
+  ok(H.orificeTW(d, 0, 0.5, 0.6, cd) === 0, 'nothing flows back into the tank');
+  near(H.orificeTW(d, 0, 0.6 + 1e-7, 0.6, cd), 0, 1e-4, 'and flow starts from nothing as the tank rises past the tailwater');
+  near(H.weirTW(1, 1, 1.3, 1.15, 1.7), 1.7 * Math.pow(0.3, 1.5) * Math.pow(1 - Math.pow(0.5, 1.5), 0.385), 1e-12, "a drowned weir: Villemonte's reduction");
+  near(H.weirTW(1, 1, 1.3, 0.9, 1.7), H.weirQ(1, 0.3, 1.7), 1e-12, 'a weir with the tailwater below its crest: free');
+  const D1 = A_design(), K0 = H.check(site, D1), D2 = JSON.parse(JSON.stringify(D1)); D2.outlets.tw = 0.4; const K2 = H.check(site, D2);
+  ok(K2.every((E, i) => E.h.peakH >= K0[i].h.peakH - 1e-9) && K2[6].h.peakH > K0[6].h.peakH + 0.01, 'a tailwater holds the water higher');
+}
+function A_design() { return A.design; }
+
+// ---- ARR 2019: temporal patterns, losses, pre-burst, time-area, the ensemble
+(async () => {
+  const HB = C.parseHub(fs.readFileSync(path.join(__dirname, 'brisbane_ifd.txt'), 'utf8')), Z = await H.patternsFromZip(fs.readFileSync(path.join(__dirname, 'Point_ECnorth_synthetic.zip')));
+  const pats = H.parsePatterns(Z.text); ok(Z.name === 'ECnorth_Increments.csv' && pats.length === 570, 'the pattern zip read: 570 patterns');
+  ok(pats.every(p => Math.abs(p.inc.reduce((a, b) => a + b, 0) - 100) < 0.05 && Math.abs(p.inc.length * p.step - p.dur) < 1e-9), 'each pattern adds to 100% over its duration');
+  ok(H.parsePatterns('EventID,Duration,TimeStep,Region,AEP,Increments\r\n4001,10,5,ECnorth,frequent,60,40,\r\n').length === 1, 'the header skipped, the trailing comma too');
+  ok(H.binOf(63.2) === 'frequent' && H.binOf(18.13) === 'frequent' && H.binOf(10) === 'intermediate' && H.binOf(5) === 'intermediate' && H.binOf(2) === 'rare' && H.binOf(1) === 'rare', "ARR's AEP bands");
+  const Pre = C.preTable(C.find(HB, 'PREBURST'));
+  near(H.preburst(Pre, T, 1, 60), 0.109 * 117, 1e-9, 'pre-burst: the ratio times the burst depth (1 hour 1%)');
+  near(H.preburst(Pre, T, 1, 10), 0.109 * 45.2, 1e-9, 'under an hour: the hour\'s ratio');
+  near(H.preburst(Pre, T, 1, 90), 0.086 * 134, 1e-9, '90 minutes');
+  near(H.preburst(Pre, T, 39.35, 60), (0.066 + Math.log(50 / 39.35) / Math.log(50 / 20) * 0.039) * 53.5, 1e-9, 'between AEPs: read on a log scale');
+  near(H.preburst(Pre, T, 63.2, 60), 0.066 * 42.9, 1e-9, 'more frequent than 50%: the 50% ratio');
+  const p0 = { dur: 10, step: 5, inc: [60, 40] }, e1 = H.excess(20, p0, 5, 6);   // 12 mm then 8 mm; IL 5 mm; CL 6 mm/h = 0.5 mm a step
+  near(e1[1], 12 - 5 - 0.5, 1e-12, 'excess: the initial loss first, then the continuing loss'); near(e1[2], 6.5 + 8 - 0.5, 1e-12, 'and on');
+  const R0 = { step: 5, imp: H.excess(20, { dur: 10, step: 5, inc: [50, 50] }, 0, 0), perv: H.excess(20, { dur: 10, step: 5, inc: [50, 50] }, 0, 0) }, fA = H.areaFlow({ area: 1000, fi: 1, tc: 5 }, R0);
+  near(fA(7), 1000 * 0.002 / 60, 1e-12, 'time-area: a steady 2 mm a minute on 1000 m² gives 1000 × 0.002 / 60 m³/s once tc has passed'); near(fA(2.5), 1000 * 0.002 / 60 / 2, 1e-12, 'half of it half way through tc');
+  let vol = 0; for (let t = 0; t < 20; t += 0.001) vol += fA(t + 0.0005) * 0.06; near(vol, 1000 * 0.020, 0.001, 'and every drop of excess comes out');
+  const arr = { pats, pre: Pre, loss: { imp: { il: 1.5, cl: 0 }, perv: { il: 14, cl: 1.7 } }, preburst: true, stat: 'mean', maxDur: 1440 };
+  const siteA = Object.assign({}, site, { method: 'arr', arr, pre: Object.assign({}, site.pre, { fi: 0 }), osd: Object.assign({}, site.osd, { fi: 0.9 }), by: Object.assign({}, site.by, { fi: 0.3 }) });
+  const FA = H.siteFlows(siteA), F1 = FA[6]; ok(H.durations(siteA, F1)[0] === 10 && H.durations(siteA, F1).slice(-1)[0] === 1440, 'durations 10 minutes to 24 hours');
+  const ev = H.events(siteA, F1, 30); ok(ev.length === 10 && ev.every(e => pats.find(p => p.id === e.pat).bin === 'rare'), 'ten rare patterns for the 1%');
+  // the PSD by hand for one duration: the mean of the ten pre-developed peaks
+  const pk = ev.map(e => { let m = 0; for (let t = 0; t <= 40; t += 0.01) m = Math.max(m, e.pre(t)); return m; }), mean = pk.reduce((a, b) => a + b, 0) / 10;
+  ok(F1.Qpre >= mean - 1e-4, 'the PSD is the largest mean over the durations: ' + (F1.Qpre * 1000).toFixed(1) + ' L/s'); near(H.stat([1, 2, 3, 10], 'median'), 2.5, 1e-12, 'median'); near(H.stat([1, 2, 3, 10], 'mean'), 4, 1e-12, 'mean');
+  const noPre = H.siteFlows(Object.assign({}, siteA, { arr: Object.assign({}, arr, { preburst: false }) }))[6]; ok(noPre.Qpre < F1.Qpre, 'leaving the pre-burst on (more initial loss) gives less flow');
+  const t0 = Date.now(), AA = H.autosize(siteA, { top: 1.2, area: '', dMin: 0.05, control: ['39', '10', '1'], checks: all, outlets: { cd: 0.6, weir: { L: 1, cw: 1.7 } } }), ms = Date.now() - t0;
+  ok(AA.ok, 'the ensemble auto-sizes: ' + AA.notes.join(' ')); const KA = H.check(siteA, AA.design);
+  ok(KA.every(E => E.ok && !E.spills), 'and every AEP meets the PSD with every duration run, the weir open: ' + KA.map(E => (E.q.peakT * 1000).toFixed(1) + '/' + (E.F.psd * 1000).toFixed(1)).join(' '));
+  ok(KA.every(E => E.q.n === 10 && E.q.repT.pat), 'every figure from ten patterns, with the pattern nearest the mean'); ok(ms < 15000, 'in ' + ms + ' ms');
+  const twA = H.autosize(siteA, { top: 1.2, area: '', dMin: 0.05, control: ['39', '10', '1'], checks: all, outlets: { cd: 0.6, weir: { L: 1, cw: 1.7 }, tw: 0.3 } });
+  ok(twA.ok && twA.design.storage.area > AA.design.storage.area && H.check(siteA, twA.design).every(E => E.ok && !E.spills), 'with a 0.3 m tailwater: a bigger tank, still within the PSD (' + AA.design.storage.area + ' → ' + twA.design.storage.area + ' m²)');
+  ok(!H.autosize(siteA, { top: 1.2, area: '', dMin: 0.05, control: ['1'], checks: ['1'], outlets: { cd: 0.6, weir: { L: 1, cw: 1.7 }, tw: 1.3 } }).ok, 'a tailwater over the weir: said so');
+  console.log('hydro: ' + n + ' checks passed');
+})().catch(e => { console.error(e); process.exit(1); });

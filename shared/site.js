@@ -7,7 +7,8 @@
   const CAD = 'https://spatial-gis.information.qld.gov.au/arcgis/rest/services/PlanningCadastre/QSCF_LandParcelPropertyFramework/MapServer';
   const AER = 'https://spatial-img.information.qld.gov.au/arcgis/rest/services/Basemaps/LatestStateProgram_AllUsers/ImageServer/tile/{z}/{y}/{x}';
   const OSM = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', NOMI = 'https://nominatim.openstreetmap.org/search';
-  const st = { place: null, raw: null, tables: [], table: null, want: '', cache: new Map(), sugg: [], sel: -1, seq: 0, ask: 0, base: 'osm', listeners: [] };
+  const LAYERS = window.SITE_LAYERS || C.SETS.ifd, WANT_TP = !!window.SITE_PATTERNS;
+  const st = { place: null, raw: null, pat: null, patMsg: '', patCache: new Map(), tables: [], table: null, want: '', cache: new Map(), sugg: [], sel: -1, seq: 0, ask: 0, base: 'osm', listeners: [] };
   const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const fmt = (v, d) => (+v).toLocaleString('en-AU', { minimumFractionDigits: d, maximumFractionDigits: d });
   const llText = (lat, lon) => Math.abs(lat).toFixed(5) + '°S, ' + lon.toFixed(5) + '°E';
@@ -111,7 +112,7 @@
   // ---------------------------------------------------------------- the design rainfall
   async function fetchIfd() {
     const p = st.place; if (!p || !C.inAus(p.lat, p.lon)) { useRaw(null); return; }
-    const q = C.hubQuery(p.lat, p.lon, C.SETS.ifd), my = ++st.ask;
+    const q = C.hubQuery(p.lat, p.lon, LAYERS), my = ++st.ask;
     if (st.cache.has(q)) return useRaw(st.cache.get(q), 'ARR Data Hub');
     status('<span class="spin"></span>Asking the ARR Data Hub for the IFD at the site…', 'busy');
     try {
@@ -121,17 +122,38 @@
       st.cache.set(q, t); useRaw(t, 'ARR Data Hub');
     } catch (e) {
       if (my !== st.ask) return; st.raw = null; st.tables = []; st.table = null; fillSel(); emit();
-      status('<b>The Data Hub could not be reached</b> (' + esc(e.message) + '). <a href="' + esc(C.hubUrl(p.lat, p.lon, C.SETS.ifd)) + '" target="_blank" rel="noopener">Open its results in a new tab</a>, save the page as text (Ctrl + S), then <label class="lnk" for="ifdFile">load the saved file</label>.', 'err');
+      status('<b>The Data Hub could not be reached</b> (' + esc(e.message) + '). <a href="' + esc(C.hubUrl(p.lat, p.lon, LAYERS)) + '" target="_blank" rel="noopener">Open its results in a new tab</a>, save the page as text (Ctrl + S), then <label class="lnk" for="ifdFile">load the saved file</label>.', 'err');
     }
   }
   // the Data Hub's answer (fetched, from a saved file, or from a saved project)
-  function useRaw(raw, from) {
+  function useRaw(raw, from, keepPat) {
     st.raw = raw || null; st.tables = raw ? C.ifdTables(C.parseHub(raw)).filter(t => t.aeps.length && t.durs.length) : [];
     const keep = st.tables.find(t => t.name === st.want) || st.tables.find(t => t.group === 'RECIFD') || st.tables[0] || null; st.table = keep;
     fillSel();
     if (!raw) status(st.place ? '' : 'Find the site first: its design rainfall comes from the ARR Data Hub.', '');
     else if (!st.tables.length) status('The Data Hub sent no IFD table for this point. Is it on land in Australia?', 'err');
     else { const H = C.parseHub(raw); status('IFD from the ' + esc(from || 'ARR Data Hub') + (H.version ? ' (version ' + esc(H.version) + ')' : '') + ' for ' + (H.lat != null ? llText(H.lat, H.lon) : 'the site') + '.', 'ok'); }
+    emit(); if (WANT_TP && !keepPat) fetchPatterns();
+  }
+  // the point temporal patterns for the Data Hub's region (a zip, through the relay), for tools that run the ARR ensemble
+  const tpCode = () => { if (!st.raw) return ''; return C.kv(C.find(C.parseHub(st.raw), 'TP')).code || ''; };
+  const tpUrl = code => C.HUB + 'static/temporal_patterns/Point/Point_' + code + '.zip';
+  async function fetchPatterns() {
+    const code = tpCode(); if (!code) { st.pat = null; st.patMsg = st.raw ? 'The Data Hub sent no temporal pattern region for this point.' : ''; emit(); return; }
+    if (st.pat && st.pat.code === code) return;
+    if (st.patCache.has(code)) { st.pat = st.patCache.get(code); st.patMsg = ''; emit(); return; }
+    st.pat = null; st.patMsg = 'busy'; emit();
+    try {
+      const r = await get(RELAY + 'tp/Point_' + code + '.zip', 60000); if (!r.ok) throw new Error('the relay answered ' + r.status);
+      const P = await window.Hydro.patternsFromZip(new Uint8Array(await r.arrayBuffer())); if (tpCode() !== code) return;
+      st.pat = { code, name: P.name, text: P.text, from: 'ARR Data Hub' }; st.patCache.set(code, st.pat); st.patMsg = '';
+    } catch (e) { if (tpCode() !== code) return; st.pat = null; st.patMsg = 'The temporal patterns could not be fetched (' + e.message + '). <a href="' + esc(tpUrl(code)) + '" target="_blank" rel="noopener">Download Point_' + esc(code) + '.zip</a> from the Data Hub and load it here.'; }
+    emit();
+  }
+  async function loadPatterns(file) {
+    try { const P = await window.Hydro.patternsFromZip(new Uint8Array(await file.arrayBuffer())), code = (/(?:Point_)?([A-Za-z]+)_Increments/i.exec(P.name) || /Point_([A-Za-z]+)/i.exec(file.name) || [])[1] || tpCode();
+      st.pat = { code, name: P.name, text: P.text, from: file.name }; st.patMsg = ''; }
+    catch (e) { st.patMsg = 'That is not the Data Hub\'s temporal pattern zip (' + esc(e.message) + ').'; }
     emit();
   }
   function fillSel() {
@@ -150,16 +172,17 @@
     const f = $('ifdFile').files[0]; $('ifdFile').value = ''; if (!f) return; const t = await f.text();
     if (!/\[STARTTXT\]/.test(t)) return status('That is not a saved Data Hub results page: save its results as text (Ctrl + S) and load that file.', 'err');
     const H = C.parseHub(t); if (H.lat != null && (!st.place || Math.hypot(H.lat - st.place.lat, H.lon - st.place.lon) > 0.01)) setPlace({ lat: H.lat, lon: H.lon, from: 'file' }, true, true);
-    if (st.place) st.cache.set(C.hubQuery(st.place.lat, st.place.lon, C.SETS.ifd), t); useRaw(t, 'saved Data Hub file ' + f.name);
+    if (st.place) st.cache.set(C.hubQuery(st.place.lat, st.place.lon, LAYERS), t); useRaw(t, 'saved Data Hub file ' + f.name);
   });
 
   const api = {
     on(f) { st.listeners.push(f); },
-    now() { return { place: st.place, table: st.table, tables: st.tables, raw: st.raw }; },
+    now() { return { place: st.place, table: st.table, tables: st.tables, raw: st.raw, pat: st.pat, patMsg: st.patMsg, tpCode: tpCode(), tpUrl: tpCode() ? tpUrl(tpCode()) : '' }; },
+    loadPatterns, fetchPatterns,
     setPlace, invalidate: () => map.invalidateSize(),
     // for a saved project: the place, the Data Hub's answer and the chosen table, without asking again
-    restore(o) { st.want = o.table || ''; if (o.place) { setPlace(Object.assign({}, o.place), true, true); if (o.place.label) $('q').value = o.place.label; } if (o.raw) useRaw(o.raw, 'saved project'); else if (o.place) fetchIfd(); },
-    save() { return { place: st.place, raw: st.raw, table: st.table ? st.table.name : '' }; },
+    restore(o) { st.want = o.table || ''; if (o.pat && o.pat.text) { st.pat = o.pat; st.patCache.set(o.pat.code, o.pat); } if (o.place) { setPlace(Object.assign({}, o.place), true, true); if (o.place.label) $('q').value = o.place.label; } if (o.raw) useRaw(o.raw, 'saved project', !!(o.pat && o.pat.text)); else if (o.place) fetchIfd(); },
+    save() { return Object.assign({ place: st.place, raw: st.raw, table: st.table ? st.table.name : '' }, WANT_TP && st.pat ? { pat: st.pat } : {}); },
     st
   };
   // a link with a place: ?lat=-27.47&lon=153.02 or ?q=address

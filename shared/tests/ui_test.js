@@ -1,5 +1,5 @@
 // Rationale and Holdback in headless Chrome. NODE_PATH=/opt/npm-tools/node_modules node shared/tests/ui_test.js
-const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), { open, FX } = require('./harness.js');
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), { open, FX, TPZ } = require('./harness.js');
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hy-')), SHOTS = process.env.SHOTS || '';
 async function dl(page, sel) { const [d] = await Promise.all([page.waitForEvent('download'), page.click(sel)]); const f = path.join(tmp, d.suggestedFilename()); await d.saveAs(f); return { name: d.suggestedFilename(), text: fs.readFileSync(f, 'utf8'), file: f }; }
@@ -75,6 +75,46 @@ const place = page => page.evaluate(() => Site.setPlace({ lat: -27.4698, lon: 15
     await page.click('#psdBox summary'); await page.fill('#psd [data-psd="1"]', '20'); await page.click('#auto'); await page.waitForFunction(() => /Sized|Could/.test(document.getElementById('autoMsg').textContent));
     ok(/bypasses the storage gives more than the PSD/.test(await page.$eval('#autoMsg', e => e.textContent)), 'a PSD the bypass alone exceeds: said so');
     ok(errs.length === 0, 'no errors: ' + errs.join(' | ')); await browser.close(); }
+
+
+  // ---------------------------------------------------------------- Holdback: the ARR 2019 ensemble and a tailwater
+  { const { browser, page, errs, log } = await open('holdback');
+    await place(page); await page.waitForFunction(() => Site.now().table && Site.now().pat, null, { timeout: 20000 });
+    ok(/TemporalPatterns=1&StormLosses=1&Preburst=1/.test(log.q) && log.tp === 1, 'the Data Hub asked for losses, pre-burst and the pattern region; the patterns fetched through the relay');
+    await page.fill('#cats [data-f=area]', '2000'); await page.fill('#cats [data-f=osdArea]', '1600'); await page.fill('#cats tr[data-k=pre] [data-f=tc]', '10');
+    await page.click('#method [data-m=arr]'); await page.waitForFunction(() => document.querySelector('[data-pre="1"]').textContent === '193.7', null, { timeout: 10000 });
+    ok(!(await page.isVisible('#cats th.cc')) && await page.isEnabled('#cats tr[data-k=pre] [data-f=fi]'), 'ensemble: no C10, fi for every catchment');
+    ok(/ECnorth: 570 patterns/.test(await page.$eval('#tpInfo', e => e.textContent)) && (await page.$eval('#aPil', e => e.placeholder)) === 'Data Hub: 14', 'the patterns and the Data Hub losses shown');
+    ok(/by the same ARR ensemble/.test(await page.$eval('#psdHint', e => e.textContent)), 'the PSD said to be by the ensemble');
+    ok((await page.$eval('[data-pre="1"]', e => e.textContent)) === '193.7', 'PSD 1%: 193.7 L/s from the ensemble');
+    await page.click('#auto'); await page.waitForFunction(() => /Sized|Could/.test(document.getElementById('autoMsg').textContent), null, { timeout: 120000 }); await page.waitForFunction(() => document.querySelector('.sum'));
+    ok(/Sized/.test(await page.$eval('#autoMsg', e => e.textContent)) && /All met/.test(await page.$eval('.sum', e => e.textContent)), 'auto-sized on the ensemble: all met (' + await page.$eval('#autoMsg', e => e.textContent) + ')');
+    ok((await page.$$eval('#res tr', T => T.slice(1).map(r => r.cells[6].textContent))).every(x => /TP \d+/.test(x)), 'each critical storm names its pattern');
+    ok(/temporal pattern \d+/.test(await page.$eval('#chart svg', s2 => s2.textContent)), 'the chart is a real pattern');
+    if (SHOTS) await page.screenshot({ path: SHOTS + '/holdback_arr.png', fullPage: true });
+    // a tailwater: the same tank checked against it, then sized for it
+    await page.fill('#sTw', '0.3'); await page.waitForFunction(() => /Tailwater 0\.30/.test(document.getElementById('out').textContent), null, { timeout: 10000 });
+    ok(/AEPs? over|Spills/.test(await page.$eval('.sum', e => e.textContent)), 'the tank sized for a free outfall falls short against the tailwater');
+    ok(/the check below is for the tank as it is/.test(await page.$eval('#autoMsg', e => e.textContent)), 'the tank kept, checked against the tailwater, and said so');
+    { const o = await page.$eval('#out', e => e.textContent); ok(/Tailwater 0\.30 m above the floor/.test(o), 'the tailwater stated: ' + o.slice(-400)); }
+    await page.click('#auto'); await page.waitForFunction(() => /Sized|Could/.test(document.getElementById('autoMsg').textContent), null, { timeout: 120000 }); await page.waitForTimeout(600);
+    ok(/All met/.test(await page.$eval('.sum', e => e.textContent)), 'sized again with the tailwater: all met');
+    const sv = await dl(page, '#save'); const J = JSON.parse(sv.text); ok(J.P.method === 'arr' && J.P.st.tw === '0.3' && J.site.pat && /^EventID/.test(J.site.pat.text), 'saved with the method, the tailwater and the patterns');
+    await page.evaluate(() => window.__holdback.report()); const rep = await page.$eval('#report', e => e.textContent); ok(/ARR 2019 design storms/.test(rep) && /0\.30 m above the floor/.test(rep) && /Villemonte/.test(rep), 'the report: storms, tailwater, method');
+    if (SHOTS) { await page.emulateMedia({ media: 'print' }); await page.pdf({ path: SHOTS + '/holdback_arr.pdf', format: 'A4' }); await page.emulateMedia({ media: 'screen' }); }
+    const b = await open('holdback', { relayDown: true }); await b.page.setInputFiles('#openFile', sv.file); await b.page.waitForFunction(() => document.querySelector('.sum'), null, { timeout: 20000 });
+    ok(/All met/.test(await b.page.$eval('.sum', e => e.textContent)) && b.log.relay === 0 && !b.log.tp, 'reopened offline: the same answer, nothing fetched');
+    ok(b.errs.length === 0, 'no errors (reopened ensemble): ' + b.errs.join(' | ')); await b.browser.close();
+    ok(errs.length === 0, 'no errors (ensemble): ' + errs.join(' | ')); await browser.close(); }
+
+  // the pattern zip out of reach: the link, and the zip loaded by hand
+  { const { browser, page, errs } = await open('holdback', { tpDown: true });
+    await place(page); await page.waitForFunction(() => Site.now().table && /could not be fetched/.test(Site.now().patMsg || ''), null, { timeout: 20000 });
+    await page.click('#method [data-m=arr]'); await page.waitForTimeout(400);
+    ok(/static\/temporal_patterns\/Point\/Point_ECnorth\.zip/.test(await page.$eval('#tpInfo a', a => a.href)), 'the Data Hub link for the zip');
+    const f = path.join(tmp, 'Point_ECnorth.zip'); fs.writeFileSync(f, TPZ); await page.setInputFiles('#tpFile', f); await page.waitForFunction(() => Site.now().pat);
+    ok(/570 patterns/.test(await page.$eval('#tpInfo', e => e.textContent)), 'loaded by hand');
+    ok(errs.length === 0, 'no errors (zip by hand): ' + errs.join(' | ')); await browser.close(); }
 
   // narrow screens
   { const { browser, page, errs } = await open('holdback', { viewport: { width: 400, height: 860 } }); await place(page); await page.waitForFunction(() => Site.now().table);

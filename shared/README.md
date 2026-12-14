@@ -1,7 +1,7 @@
 # Shared code for Rationale and Holdback
 
 - `ifd-core.js`: Raindown's core (reading the ARR Data Hub's answer, the address search), copied from `raindown/src/core.js` so the tools run without Raindown.
-- `hydro.js`: the sums. QUDM's C10 table and frequency factors, the IFD read log-log, tc (Friend's equation, Bransby-Williams, travel times, standard inlet times), the rational method, the trapezoidal storm hydrographs, orifices and weirs, level-pool routing (modified Puls), the PSD and OSD check, and the auto-size.
+- `hydro.js`: the sums. QUDM's C10 table and frequency factors, the IFD read log-log, tc (Friend's equation, Bransby-Williams, travel times, standard inlet times), the rational method, the trapezoidal storm hydrographs, the ARR 2019 ensemble (temporal pattern zip and increments, IL/CL losses with pre-burst, time-area flows, mean or median of the patterns), orifices and weirs with a tailwater, level-pool routing (modified Puls), the PSD and OSD check, and the auto-size.
 - `site.js`: the site panel (search, map, the Data Hub through the relay, the IFD table choice, a saved Data Hub file).
 - `tc.js`, `tc.html`: the tc dialog.
 - `side.html`, `base.css`, `gate_head.html`, `gate_body.html`: the page parts both tools share (the password screen is Raindown's, with the same password).
@@ -11,4 +11,5 @@
 ## Tests
 
 - `node shared/tests/hydro_test.js`: the sums against hand working (C10, Cy, intensities, tc, the rational method, routing against a fine step-by-step integration, mass balance, auto-size meets every PSD and is the least area).
-- `NODE_PATH=/opt/npm-tools/node_modules node shared/tests/ui_test.js`: both pages in headless Chrome, the relay answering from `tests/brisbane_ifd.txt` (the Data Hub's default IFD at Brisbane CBD, December 2026).
+- `NODE_PATH=/opt/npm-tools/node_modules node shared/tests/ui_test.js`: both pages in headless Chrome, the relay answering from `tests/brisbane_ifd.txt` (the Data Hub's default IFD, losses and pre-burst at Brisbane CBD, December 2026) and `tests/Point_ECnorth_synthetic.zip`.
+- `tests/make_patterns.js` makes that zip: a stand-in in the Data Hub's layout (the real one couldn't be fetched where these were written), so the tests check the sums, not the real ECnorth patterns.

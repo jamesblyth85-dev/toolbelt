@@ -7,7 +7,7 @@ The entry page for Pitch Black Group's civil engineering tools:
 - **Griddy**: rain on grid in 3D: storms on a DEM or TIN, flow through Sandpit pits and pipes, flood hazard and depth / velocity heat maps. https://jamesblyth85-dev.github.io/griddy/
 - **Raindown**: ARR design rainfall for any address: the IFD tables, or every rainfall layer (temporal patterns, losses, pre-burst, climate change factors) from the ARR Data Hub, in one zip. https://jamesblyth85-dev.github.io/toolbelt/raindown/
 - **Rationale**: rational method peak flows to QUDM for any site, catchment by catchment and AEP by AEP, with the IFD from the ARR Data Hub, and a printable calc sheet. https://jamesblyth85-dev.github.io/toolbelt/rationale/
-- **Holdback**: first-pass on-site detention: the PSD from the pre-developed site, then the smallest tank and stacked orifices that keep the developed site under it, by routing rational method storms. https://jamesblyth85-dev.github.io/toolbelt/holdback/
+- **Holdback**: first-pass on-site detention: the PSD from the pre-developed site, then the smallest tank and stacked orifices that keep the developed site under it, by routing the rational method's storms or the ARR 2019 ensemble (losses, pre-burst, temporal patterns), with a tailwater if there is one. https://jamesblyth85-dev.github.io/toolbelt/holdback/
 - **Pitboss** (formerly Mosh Pit): IPWEA pits and manholes, Civilmart headwalls and Humes RCP as ACIS 3D solids in DXF. https://jamesblyth85-dev.github.io/pitboss/
 - **Crosscut**: sections through Navisworks models (NWD, NWC, FBX) and DWG / DXF surfaces, drawn as A1 earthworks layout and section sheets in the PBG style. https://jamesblyth85-dev.github.io/crosscut/
 

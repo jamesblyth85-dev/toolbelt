@@ -1,0 +1,18 @@
+    <section class="box">
+      <h2><span class="n">1</span>Site</h2>
+      <form class="search" id="find" autocomplete="off">
+        <input id="q" type="search" placeholder="12 Smith St, Suburb  ·  -27.47, 153.02" aria-label="Address, lot on plan, or latitude and longitude" aria-autocomplete="list" aria-controls="sugg">
+        <button class="btn" type="submit">Go</button>
+        <ul id="sugg" role="listbox" hidden></ul>
+      </form>
+      <p class="hint" id="findMsg">A Queensland address or lot (Lot 3 RP12345), an address elsewhere in Australia, a latitude and longitude, or click the map.</p>
+      <div class="mapbox"><div id="map" role="application" aria-label="Map: click to place the site"></div><div class="layers"><button type="button" data-b="aer">Aerial</button><button type="button" data-b="osm" class="on">Street</button></div></div>
+      <div id="pt"></div>
+    </section>
+    <section class="box">
+      <h2><span class="n">2</span>Design rainfall</h2>
+      <p class="ifdStatus" id="ifdStatus">Find the site first: its design rainfall comes from the ARR Data Hub.</p>
+      <select id="ifdSel" aria-label="IFD table" disabled><option>No IFD yet</option></select>
+      <div id="ifdInfo"></div>
+      <p class="hint">The Data Hub's default is the current (2030) baseline. <label class="lnk" for="ifdFile">Load a saved Data Hub results file</label><input type="file" id="ifdFile" accept=".txt,text/plain" hidden></p>
+    </section>

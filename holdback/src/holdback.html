@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+__GATE_HEAD__
+<title>Holdback – on-site detention sizing</title>
+<meta name="description" content="First-pass on-site detention (OSD) sizing: the PSD from the pre-developed site, a tank and its orifices sized by routing rational method storms, with the design rainfall from the ARR Data Hub.">
+<link rel="icon" href="data:image/svg+xml,__MARK_URI__">
+<style>__LEAFLET_CSS__</style>
+<style>
+__BASE_CSS__
+  .proj { display:grid; grid-template-columns:2fr 1fr 1fr; gap:8px; margin-bottom:10px; }
+  #cats td.c10 { min-width:150px; } #cats td.c10 .two { display:flex; gap:3px; } #cats td.c10 select { padding:2px 3px; font-size:12px; }
+  #cats td.ar .in { width:90px; } #cats td.fi .in { width:58px; } #cats th.l, #cats td.l { min-width:160px; }
+  #psd td .in { width:70px; }
+  .stor { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:8px 12px; }
+  .stor .full { grid-column:1 / -1; }
+  #ori td .in { width:80px; } #ori td.l { min-width:120px; }
+  .big { font-size:15px; } .big b { font-size:17px; }
+  .sum { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:8px; margin-bottom:10px; }
+  .sum div { border:1.5px solid #000; border-radius:6px; padding:6px 9px; background:#fff; } .sum small { display:block; color:var(--mute); font-size:12px; } .sum b { font-size:18px; }
+  .sum div.bad { border-color:var(--err); background:#fdf0ef; } .sum div.good { border-color:var(--ok); background:#eef6ee; }
+  #chart svg { width:100%; height:auto; display:block; } #chartTabs { margin:6px 0; }
+  .busy-on { opacity:.55; pointer-events:none; }
+  @media (max-width:900px) { .stor, .sum { grid-template-columns:repeat(2, minmax(0,1fr)); } .proj { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+__GATE_BODY__
+<header>
+  <div class="tbox"><h1>__MARK__<span><b>Hold</b><span class="lt">back</span></span></h1></div>
+  <div class="sbox">First-pass on-site detention: the PSD from the pre-developed site, then a tank and its orifices sized by routing rational method storms through it. For the final design, model it in DRAINS.</div>
+  <a class="tb" href="https://jamesblyth85-dev.github.io/toolbelt/" title="All the PBG civil tools">PBG Civil Toolbelt</a>
+</header>
+<div class="wrap">
+  <aside id="side">
+__SIDE__
+  </aside>
+  <main id="main">
+    <section class="box">
+      <h2><span class="n">3</span>Site and catchments<span class="r"><button class="btn sm" type="button" id="open">Open…</button><input type="file" id="openFile" accept=".json,application/json" hidden><button class="btn sm" type="button" id="save">Save</button></span></h2>
+      <div class="proj">
+        <label class="field"><span>Project</span><input class="in" id="pName" placeholder="Project or site name"></label>
+        <label class="field"><span>Job no.</span><input class="in" id="pJob"></label>
+        <label class="field"><span>Prepared by</span><input class="in" id="pBy"></label>
+      </div>
+      <div class="scroll"><table class="t" id="cats"></table></div>
+      <p class="hint">The PSD is the pre-developed site's peak flow (the whole site, by the rational method), unless you enter the council's below. The part of the developed site that doesn't drain to the storage goes straight out, and counts against the PSD.</p>
+      <details class="more" id="psdBox"><summary>PSD from the council or a model (optional)</summary><div class="scroll"><table class="t" id="psd"></table></div><p class="hint">Leave a box empty to use the pre-developed peak.</p></details>
+    </section>
+    <section class="box">
+      <h2><span class="n">4</span>Storage and outlets</h2>
+      <div class="stor">
+        <label class="field"><span>Depth to overflow (m)</span><input class="in num" id="sTop" type="number" min="0.1" step="0.05" title="Floor to the overflow weir crest: the most the design storms may fill it"></label>
+        <label class="field"><span>Plan area (m²)</span><input class="in num" id="sArea" type="number" min="0" step="0.1" placeholder="auto"></label>
+        <label class="field"><span>Tank length (m)</span><input class="in num" id="sLen" type="number" min="0" step="0.1" placeholder="square"></label>
+        <label class="field"><span>Floor RL (m AHD)</span><input class="in num" id="sRL" type="number" step="0.01" placeholder="optional"></label>
+        <label class="field"><span>Orifice Cd</span><input class="in num" id="sCd" type="number" min="0.3" max="1" step="0.01"></label>
+        <label class="field"><span>Smallest orifice (mm)</span><input class="in num" id="sDmin" type="number" min="10" step="5"></label>
+        <label class="field"><span>Overflow weir length (m)</span><input class="in num" id="sWL" type="number" min="0" step="0.1"></label>
+        <label class="field"><span>Weir coefficient</span><input class="in num" id="sCw" type="number" min="1" max="2.2" step="0.01"></label>
+        <div class="field full"><span>Orifices set by (one orifice each, lowest first)</span><div class="chips" id="ctrl"></div></div>
+        <div class="field full"><span>Must meet the PSD in</span><div class="chips" id="chk"></div></div>
+      </div>
+      <div class="acts"><button class="btn pri" type="button" id="auto">Auto-size the tank and orifices</button><span class="hint" id="autoMsg" style="margin:0">Finds the smallest plan area, and the largest orifices, that keep the site within the PSD.</span></div>
+      <div class="scroll" style="margin-top:10px"><table class="t" id="ori"></table></div>
+      <div class="acts"><button class="btn sm" type="button" id="addOri">+ Add orifice</button><span class="hint" style="margin:0">Edit any size or level and the check below runs again.</span></div>
+    </section>
+    <section class="box">
+      <h2><span class="n">5</span>Check<span class="r"><button class="btn sm" type="button" id="copy">Copy</button><button class="btn sm" type="button" id="sst">Stage-storage CSV</button><button class="btn sm pri" type="button" id="print">Print report</button></span></h2>
+      <div id="out"><p class="hint">Find the site, fill in the catchments and size the storage: the check appears here.</p></div>
+      <p class="hint" id="msg"></p>
+    </section>
+  </main>
+</div>
+__TC_DLG__
+<div id="report" class="rep"></div>
+<footer>
+  <p>Rainfall: <a href="https://data.arr-software.org/">ARR Data Hub</a>, Bureau of Meteorology (CC BY 4.0). Method: Queensland Urban Drainage Manual (QUDM) rational method, storms routed through the storage. Map: © State of Queensland (CC BY 4.0), © OpenStreetMap contributors. A first pass, not the final design: check every figure against what the council or the job asks for. No warranty is given.</p>
+  <p>Holdback v1.0 · iteration __ITER__ · Developed by James Blyth using Claude.</p>
+</footer>
+<script>__LEAFLET_JS__</script>
+<script>__CORE__</script>
+<script>__HYDRO__</script>
+<script>__SITE__</script>
+<script>__TC__</script>
+<script>__APP__</script>
+</body>
+</html>

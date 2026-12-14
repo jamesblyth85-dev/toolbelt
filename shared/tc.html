@@ -1,0 +1,17 @@
+<dialog id="tcDlg">
+  <h3>Time of concentration: <span id="tcName"></span></h3>
+  <div class="tabs" id="tcTabs"><button type="button" data-k="set">Enter</button><button type="button" data-k="inlet">Standard inlet</button><button type="button" data-k="parts">Build up</button><button type="button" data-k="bw">Rural</button></div>
+  <div class="pane" data-k="set"><label class="field"><span>tc (minutes)</span><input class="in num" id="tcSet" type="number" min="0" step="0.1" style="width:120px"></label></div>
+  <div class="pane" data-k="inlet"><label class="field"><span>Standard inlet time</span><select class="in" id="tcInlet"></select></label><p class="hint">Standard inlet times as the TMR Road Drainage Manual (2010) lists them: check them against QUDM and the council's manual.</p></div>
+  <div class="pane" data-k="parts">
+    <label class="field"><span>Inlet or roof time (optional)</span><select class="in" id="tcPInlet"></select></label>
+    <p class="small muted" style="margin:8px 0 2px">Overland sheet flow (Friend's equation: t = 107 n L<sup>1/3</sup> / S<sup>1/5</sup>)</p>
+    <div class="grid"><label class="field"><span>Length L (m)</span><input class="in num" id="tcSL" type="number" min="0" step="1"></label><label class="field"><span>Slope S (%)</span><input class="in num" id="tcSS" type="number" min="0" step="0.1"></label><label class="field"><span>Surface (Horton's n)</span><select class="in" id="tcSN"></select></label></div>
+    <p class="small muted" style="margin:8px 0 2px">Kerb, channel and pipe flow (t = L / V)</p>
+    <div class="legs" id="tcLegs"></div>
+    <button class="btn sm" type="button" id="tcLegAdd" style="margin-top:6px">+ Add a leg</button>
+  </div>
+  <div class="pane" data-k="bw"><p class="small muted" style="margin:0 0 4px">Bransby-Williams: tc = 58.5 L / (A<sup>0.1</sup> S<sup>0.2</sup>)</p><div class="grid"><label class="field"><span>Stream length L (km)</span><input class="in num" id="tcBL" type="number" min="0" step="0.01"></label><label class="field"><span>Area A (km²)</span><input class="in num" id="tcBA" type="number" min="0" step="0.01"></label><label class="field"><span>Equal-area slope S (m/km)</span><input class="in num" id="tcBS" type="number" min="0" step="0.1"></label></div></div>
+  <p class="tcOut" id="tcOut"></p><p class="hint" id="tcWhy"></p>
+  <div class="acts"><button class="btn pri" type="button" id="tcOk">Use this tc</button><button class="btn" type="button" id="tcCancel">Cancel</button></div>
+</dialog>

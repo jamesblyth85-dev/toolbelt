@@ -1,0 +1,18 @@
+<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gateL">
+  <form id="gateF" autocomplete="off" novalidate>
+    <label id="gateL" for="gateP">Password</label>
+    <div class="row"><input id="gateP" type="password" inputmode="numeric" autocomplete="off" aria-describedby="gateM"><button type="submit">Enter</button></div>
+    <p id="gateM" role="alert"></p>
+  </form>
+</div>
+<script>(function () {
+  // keeps casual visitors out; it is not security: the page and its code are public. The password itself is not in the page, only its FNV-1a hash
+  var H = '__GATE__', d = document.documentElement, f = document.getElementById('gateF'), p = document.getElementById('gateP'), m = document.getElementById('gateM');
+  function h(s) { var x = 0x811c9dc5; for (var i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 0x01000193) >>> 0; } return ('0000000' + x.toString(16)).slice(-8); }
+  if (d.classList.contains('locked')) setTimeout(function () { p.focus(); }, 0);
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (h(p.value.trim()) === H) { try { sessionStorage.setItem('__KEY__', '1'); } catch (x) {} d.classList.remove('locked'); m.textContent = ''; p.value = ''; window.dispatchEvent(new Event('resize')); return; }
+    m.textContent = 'Wrong password'; p.value = ''; f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake'); p.focus();
+  });
+})();</script>

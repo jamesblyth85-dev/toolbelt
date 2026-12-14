@@ -1,0 +1,37 @@
+"""Build Rationale's or Holdback's index.html (one self-contained page) from its src/ and the shared files here.
+   python3 shared/build.py rationale <iteration>
+   python3 shared/build.py holdback <iteration>"""
+import pathlib, sys, urllib.parse
+
+SH = pathlib.Path(__file__).resolve().parent
+TOOL = sys.argv[1]
+ITER = sys.argv[2] if len(sys.argv) > 2 else '1'
+GATE = 'd69e0d17'   # FNV-1a hash of the password screen's password, the same as Raindown's (the password itself is not kept in the source)
+TILE = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="12" fill="#a4532c"/><g fill="none" stroke="#f6ead2" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">{}</g></svg>'
+MARKS = {
+    # rain over a peaked hydrograph
+    'rationale': '<path d="M21 11l-2.5 6M32 9l-2.5 6M43 11l-2.5 6"/><path d="M13 49h38"/><path d="M15 47c7 0 9-21 15-21s9 20 19 21"/>',
+    # rain into a tank, held back, let out through an orifice
+    'holdback': '<path d="M23 9l-2.5 6M33 7l-2.5 6M43 9l-2.5 6"/><path d="M14 21v27h28V21"/><path d="M14 34c4-2.5 8 2.5 14 0s10 2.5 14 0"/><path d="M42 44h9M48 40.5l3.5 3.5-3.5 3.5"/>'
+}
+T = SH.parent / TOOL
+read = lambda p: pathlib.Path(p).read_text(encoding='utf-8')
+mark = TILE.format(MARKS[TOOL])
+mark_uri = urllib.parse.quote(mark.replace(' aria-hidden="true"', ' xmlns="http://www.w3.org/2000/svg"'), safe='')
+scripts = {'__CORE__': read(SH / 'ifd-core.js'), '__HYDRO__': read(SH / 'hydro.js'), '__SITE__': read(SH / 'site.js'), '__TC__': read(SH / 'tc.js'), '__APP__': read(T / 'src' / 'app.js').replace('__ITER__', ITER)}
+for k, v in scripts.items():
+    assert '</script' not in v, k + ' holds </script'
+page = read(T / 'src' / (TOOL + '.html'))
+for k, v in (('__GATE_HEAD__', read(SH / 'gate_head.html')), ('__GATE_BODY__', read(SH / 'gate_body.html')), ('__BASE_CSS__', read(SH / 'base.css')), ('__SIDE__', read(SH / 'side.html')), ('__TC_DLG__', read(SH / 'tc.html'))):
+    assert k in page, k
+    page = page.replace(k, v)
+for k, v in (('__KEY__', TOOL + '.open'), ('__GATE__', GATE), ('__ITER__', ITER), ('__MARK_URI__', mark_uri), ('__MARK__', mark)):
+    page = page.replace(k, v)
+# the scripts last, so nothing in them is taken for a placeholder
+for k, v in [('__LEAFLET_CSS__', read(SH / 'vendor' / 'leaflet.css')), ('__LEAFLET_JS__', read(SH / 'vendor' / 'leaflet.js'))] + list(scripts.items()):
+    assert page.count(k) == 1, k
+    page = page.replace(k, v)
+assert '__' + 'MARK' not in page
+(T / 'index.html').write_text(page, encoding='utf-8')
+(T / 'mark.svg').write_text(mark.replace(' aria-hidden="true"', ' xmlns="http://www.w3.org/2000/svg"'), encoding='utf-8')
+print(TOOL, 'index.html', len(page) // 1024, 'kB, iteration', ITER)

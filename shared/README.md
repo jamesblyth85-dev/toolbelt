@@ -1,0 +1,14 @@
+# Shared code for Rationale and Holdback
+
+- `ifd-core.js`: Raindown's core (reading the ARR Data Hub's answer, the address search), copied from `raindown/src/core.js` so the tools run without Raindown.
+- `hydro.js`: the sums. QUDM's C10 table and frequency factors, the IFD read log-log, tc (Friend's equation, Bransby-Williams, travel times, standard inlet times), the rational method, the trapezoidal storm hydrographs, orifices and weirs, level-pool routing (modified Puls), the PSD and OSD check, and the auto-size.
+- `site.js`: the site panel (search, map, the Data Hub through the relay, the IFD table choice, a saved Data Hub file).
+- `tc.js`, `tc.html`: the tc dialog.
+- `side.html`, `base.css`, `gate_head.html`, `gate_body.html`: the page parts both tools share (the password screen is Raindown's, with the same password).
+- `vendor/`: Leaflet 1.9.4 (BSD 2-Clause).
+- `build.py`: `python3 shared/build.py rationale <iteration>` or `holdback <iteration>` builds that tool's one-file `index.html` and its `mark.svg`.
+
+## Tests
+
+- `node shared/tests/hydro_test.js`: the sums against hand working (C10, Cy, intensities, tc, the rational method, routing against a fine step-by-step integration, mass balance, auto-size meets every PSD and is the least area).
+- `NODE_PATH=/opt/npm-tools/node_modules node shared/tests/ui_test.js`: both pages in headless Chrome, the relay answering from `tests/brisbane_ifd.txt` (the Data Hub's default IFD at Brisbane CBD, December 2026).

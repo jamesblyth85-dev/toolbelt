@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+__GATE_HEAD__
+<title>Rationale – rational method peak flows (QUDM)</title>
+<meta name="description" content="Rational method peak flows to QUDM for any site in Australia, with the design rainfall pulled from the ARR Data Hub.">
+<link rel="icon" href="data:image/svg+xml,__MARK_URI__">
+<style>__LEAFLET_CSS__</style>
+<style>
+__BASE_CSS__
+  #cat td.c10 { min-width:150px; } #cat td.c10 .two { display:flex; gap:3px; } #cat td.c10 select { padding:2px 3px; font-size:12px; }
+  #cat .tcb { display:flex; gap:3px; align-items:center; } #cat .tcb .in { width:64px; } #cat .tcb button { padding:2px 6px; }
+  #cat td.nm .in { min-width:110px; } #cat td.ar .in { width:86px; } #cat td.fi .in { width:58px; }
+  #cat .x { border:0; background:none; cursor:pointer; color:var(--mute); font-size:14px; padding:0 4px; } #cat .x:hover { color:#000; }
+  #cat td.how { font-size:11.5px; color:var(--mute); white-space:normal; text-align:left; min-width:120px; }
+  #res td.q { font-variant-numeric:tabular-nums; }
+  details.more > summary { cursor:pointer; font-weight:700; font-size:13px; margin:8px 0 4px; }
+  .proj { display:grid; grid-template-columns:2fr 1fr 1fr; gap:8px; }
+  @media (max-width:640px) { .proj { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+__GATE_BODY__
+<header>
+  <div class="tbox"><h1>__MARK__<span><b>Ration</b><span class="lt">ale</span></span></h1></div>
+  <div class="sbox">Rational method peak flows to QUDM for any site: the design rainfall comes straight from the ARR Data Hub.</div>
+  <a class="tb" href="https://jamesblyth85-dev.github.io/toolbelt/" title="All the PBG civil tools">PBG Civil Toolbelt</a>
+</header>
+<div class="wrap">
+  <aside id="side">
+__SIDE__
+  </aside>
+  <main id="main">
+    <section class="box">
+      <h2><span class="n">3</span>Catchments<span class="r"><button class="btn sm" type="button" id="open">Open…</button><input type="file" id="openFile" accept=".json,application/json" hidden><button class="btn sm" type="button" id="save">Save</button></span></h2>
+      <div class="proj">
+        <label class="field"><span>Project</span><input class="in" id="pName" placeholder="Project or site name"></label>
+        <label class="field"><span>Job no.</span><input class="in" id="pJob"></label>
+        <label class="field"><span>Prepared by</span><input class="in" id="pBy"></label>
+      </div>
+      <div class="scroll" style="margin-top:10px"><table class="t" id="cat"></table></div>
+      <div class="acts"><button class="btn" type="button" id="add">+ Add catchment</button><span class="hint" style="margin:0">C10 from QUDM Table 4.5.3 by the fraction impervious, or the 0% impervious land table, or entered. tc: type it, or press ⏱ to build it up.</span></div>
+    </section>
+    <section class="box">
+      <h2><span class="n">4</span>Peak flows<span class="r"><button class="btn sm" type="button" id="copy">Copy</button><button class="btn sm" type="button" id="csv">CSV</button><button class="btn sm pri" type="button" id="print">Print calc sheet</button></span></h2>
+      <div id="out"><p class="hint">Find the site and the flows appear here.</p></div>
+      <p class="hint" id="msg"></p>
+    </section>
+  </main>
+</div>
+__TC_DLG__
+<div id="report" class="rep"></div>
+<footer>
+  <p>Rainfall: <a href="https://data.arr-software.org/">ARR Data Hub</a>, Bureau of Meteorology (CC BY 4.0). Method: Queensland Urban Drainage Manual (QUDM). Map: © State of Queensland (CC BY 4.0), © OpenStreetMap contributors. Check every figure against what the council or the job asks for: no warranty is given.</p>
+  <p>Rationale v1.0 · iteration __ITER__ · Developed by James Blyth using Claude.</p>
+</footer>
+<script>__LEAFLET_JS__</script>
+<script>__CORE__</script>
+<script>__HYDRO__</script>
+<script>__SITE__</script>
+<script>__TC__</script>
+<script>__APP__</script>
+</body>
+</html>

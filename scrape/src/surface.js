@@ -1,4 +1,5 @@
-// Scrape's surfaces: an existing and a design surface (TIN) read from LandXML, DXF or DWG (3D faces and polyface meshes) or a points file
+// Scrape's surfaces: an existing and a design surface (TIN) read from LandXML, DXF or DWG (3D faces and polyface meshes, or a Civil 3D
+// surface in a DWG) or a points file
 // (triangulated), and cut along the driveway line into a long section. No page. Used by the page (window.Surface) and by the tests in Node.
 (function (root) {
   'use strict';
@@ -66,7 +67,7 @@
         else if ((fl & 16) && M > 1 && N > 1 && V.length >= M * N) { const base = x.length; V.forEach(add); for (let r = 0; r < M - 1; r++) for (let c = 0; c < N - 1; c++) { const a = base + r * N + c; tri.push(a, a + N, a + N + 1, a, a + N + 1, a + 1); } seen.mesh++; }
       } else if (['INSERT', 'MESH', '3DSOLID', 'BODY'].includes(t)) seen.skipped++;
     }
-    if (!tri.length) throw new Error('no 3D faces or polyface meshes in the drawing\'s model space' + (seen.skipped ? ' (it has blocks or solids: explode the surface to 3D faces first)' : '') + '. From Civil 3D, export the surface to LandXML, or extract its TIN faces and explode them');
+    if (!tri.length) throw new Error('no 3D faces or polyface meshes in the drawing\'s model space' + (seen.skipped ? ' (it has blocks or solids: explode the surface to 3D faces first)' : '') + '. A Civil 3D surface is read from its DWG (not from a DXF): open the DWG, or export the surface to LandXML');
     return { x, y, z, tri, seen };
   }
 
@@ -115,11 +116,25 @@
     finally { try { M.FS.unlink(n); } catch (e) { /* gone */ } try { M.FS.unlink(o); } catch (e) { /* gone */ } }
   }
 
+  // ---- a Civil 3D surface read out of a DWG (opt.c3d of read): its own points (x, y, z in turn) and triangles
+  function fromMesh(name, mesh) {
+    const V = mesh.vertices, n = V.length / 3, x = new Float64Array(n), y = new Float64Array(n), z = new Float64Array(n);
+    for (let i = 0; i < n; i++) { x[i] = V[3 * i]; y[i] = V[3 * i + 1]; z[i] = V[3 * i + 2]; }
+    return make(name, x, y, z, mesh.triangles, 'Civil 3D surface');
+  }
+
   // ---- read a file (name and contents) into surfaces: LandXML, DXF, DWG or points
+  // opt.c3d(bytes): asked first of a DWG. A drawing from Civil 3D keeps its surfaces as Civil 3D objects, not 3D faces: it answers with the
+  // ones chosen from the drawing ([{ name, mesh }]), 'cancel', or nothing when the drawing has none (its 3D faces are read then)
   async function read(name, data, opt) {
     const ext = (/\.([a-z0-9]+)$/i.exec(name) || [])[1], low = (ext || '').toLowerCase(), base = String(name).replace(/\.[^.]+$/, '');
     const text = () => typeof data === 'string' ? data : new TextDecoder('utf-8').decode(data);
     if (low === 'xml' || low === 'landxml') return { surfaces: parseLandXML(text()), note: '' };
+    if (low === 'dwg' && opt && opt.c3d) {
+      const got = await opt.c3d(data instanceof Uint8Array ? data : new Uint8Array(data));
+      if (got === 'cancel') throw new Error('no surface was chosen from it');
+      if (Array.isArray(got) && got.length) return { surfaces: got.map(g => fromMesh(g.name, g.mesh)), note: 'a Civil 3D surface, read from the drawing' };
+    }
     if (low === 'dxf' || low === 'dwg') {
       const t = low === 'dwg' ? await dwgToDxf(data instanceof Uint8Array ? data : new Uint8Array(data), opt && opt.dwg) : text();
       if (low === 'dxf' && /^AutoCAD Binary DXF/.test(t)) throw new Error('that is a binary DXF: save it as an ASCII DXF');
@@ -185,6 +200,6 @@
     return pts.filter((q, i) => keep[i]);
   }
 
-  const api = { make, looksMGA, parseLandXML, parseDXF, parsePoints, triangulate, dwgModule, dwgToDxf, read, cut, simplify };
+  const api = { make, fromMesh, looksMGA, parseLandXML, parseDXF, parsePoints, triangulate, dwgModule, dwgToDxf, read, cut, simplify };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.Surface = api;
 })(typeof window !== 'undefined' ? window : globalThis);

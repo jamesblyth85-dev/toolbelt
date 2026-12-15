@@ -5,7 +5,7 @@
 - `site.js`: the site panel (search, map, the Data Hub through the relay, the IFD table choice, a saved Data Hub file). Scrape uses it without the rainfall (`window.SITE_NO_IFD`) and takes map clicks through `Site.onMapClick`.
 - `tc.js`, `tc.html`: the tc dialog.
 - `side.html`, `base.css`, `gate_head.html`, `gate_body.html`: the page parts the tools share (a tool's own `src/side.html` replaces `side.html`) (the password screen is Raindown's, with the same password).
-- `vendor/`: Leaflet 1.9.4 (BSD 2-Clause); Delaunator 5 (ISC, inlined where a page asks for `__DELAUNATOR__`); `libredwg/`, LibreDWG for the web (GPL v3), fetched by Scrape only when a DWG is opened.
+- `vendor/`: Leaflet 1.9.4 (BSD 2-Clause); Delaunator 5 (ISC, inlined where a page asks for `__DELAUNATOR__`); `libredwg/`, LibreDWG for the web (GPL v3), fetched by Scrape only when a DWG is opened; `dwgkit/`, acadrust as WebAssembly with its loader (MPL 2.0), fetched by Scrape only when a DWG is opened, to read Civil 3D surfaces from it.
 - `build.py`: `python3 shared/build.py rationale|holdback|scrape <iteration>` builds that tool's one-file `index.html` and its `mark.svg`.
 
 ## Tests

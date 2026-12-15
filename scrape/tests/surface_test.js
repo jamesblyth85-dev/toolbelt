@@ -61,3 +61,21 @@ const checkCut = (Sf, label, tol) => {
     const C = S.cut(Sf, [0, 7.5], [4, 8.5]); ok(C.pts.length >= 2, 'DWG: cut through');
   })().catch(e => { console.error(e); process.exit(1); });
 }
+{ // a Civil 3D surface chosen from a DWG (opt.c3d): its own points and triangles; none in the drawing: on to its 3D faces; nothing chosen: said so.
+  // And the engine itself (shared/vendor/dwgkit): LibreDWG's entities-3d.dwg has no Civil 3D surface, and one 3D face
+  (async () => {
+    const V = [], T = []; G.forEach(([e, nn]) => V.push(e, nn, f(e, nn))); quads.forEach(q => T.push(q[0], q[1], q[2], q[0], q[2], q[3]));
+    const mesh = { vertices: Float64Array.from(V), triangles: Uint32Array.from(T) }, dwg = new Uint8Array([65, 67, 49, 48, 51, 50]);
+    const r = await S.read('site.dwg', dwg, { c3d: async b => (ok(b === dwg, 'Civil 3D: the drawing\'s bytes are handed to the chooser'), [{ name: 'tin Design', mesh }]) });
+    ok(r.surfaces.length === 1 && r.surfaces[0].name === 'tin Design' && r.surfaces[0].n === 1800 && r.surfaces[0].from === 'Civil 3D surface' && /Civil 3D/.test(r.note), 'Civil 3D: the surface chosen, under its own name, with its 1800 triangles');
+    checkCut(r.surfaces[0], 'Civil 3D surface', 1e-6);
+    await S.read('site.dwg', dwg, { c3d: async () => 'cancel' }).then(() => ok(false, 'nothing chosen: should fail'), e => ok(/no surface was chosen/.test(e.message), 'Civil 3D: nothing chosen, said so'));
+    const mod = (await import(path.join(__dirname, '..', '..', 'shared', 'vendor', 'libredwg', 'libredwg-web.js'))).default, vend = path.join(__dirname, '..', '..', 'shared', 'vendor');
+    const M = await mod({ wasmBinary: require('zlib').gunzipSync(fs.readFileSync(path.join(vend, 'libredwg', 'libredwg-web.wasm.gz'))), print: () => {}, printErr: () => {} });
+    const fx = new Uint8Array(fs.readFileSync(path.join(__dirname, 'fixtures', 'libredwg-entities-3d.dwg')));
+    const r2 = await S.read('entities-3d.dwg', fx, { dwg: M, c3d: async () => null }); ok(r2.surfaces[0].n === 2 && r2.surfaces[0].from === 'DWG', 'no Civil 3D surface in the drawing: its 3D faces are read');
+    const g = {}; new Function('window', 'globalThis', fs.readFileSync(path.join(vend, 'dwgkit', 'dwgkit.js'), 'utf8') + '\n;window.DwgKit = typeof DwgKit !== "undefined" ? DwgKit : window.DwgKit;')(g, g);
+    const kit = await g.DwgKit.load(fs.readFileSync(path.join(vend, 'dwgkit', 'cadwasm.wasm.gz'))), found = kit.surfaces(fx);
+    ok(found.surfaces.length === 0 && found.faces3d === 1, 'the Civil 3D reader in shared/vendor/dwgkit: no Civil 3D surface in LibreDWG\'s test drawing, and its one 3D face counted');
+  })().catch(e => { console.error(e); process.exit(1); });
+}

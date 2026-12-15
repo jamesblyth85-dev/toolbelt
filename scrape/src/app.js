@@ -238,6 +238,16 @@
 
   // ---------------------------------------------------------------- the surfaces: open, cut along the line, and their plan
   let sfFor = 'ex';
+  // the reader of Civil 3D surfaces in a DWG (acadrust as WebAssembly, MPL 2.0): fetched from the toolbelt's shared folder the first time a DWG is
+  // opened, as the DWG reader is. Without it (Scrape opened from a file, or offline) a DWG's 3D faces are still read.
+  let kitP = null;
+  const dwgKit = () => kitP || (kitP = new Promise(res => {
+    if (window.DwgBridge) return res(window.DwgBridge);
+    const base = window.DWGKIT_BASE || '../shared/vendor/dwgkit/', s = document.createElement('script');
+    window.DWGKIT_URL = base + 'cadwasm.wasm.gz'; s.src = base + 'dwgkit.js';
+    s.onload = () => res(window.DwgBridge || null); s.onerror = () => { kitP = null; res(null); };
+    document.head.append(s);
+  }));
   const pickName = (list, k) => { const re = k === 'ex' ? /\b(ex|eg|existing|natural|ns|ngl|survey|ground)/i : /\b(des|design|fin|fsl|dsn|ds|proposed|top)/i; return list.find(q => re.test(q.name)) || list[0]; };
   function sfInfo() {
     for (const k of ['ex', 'de']) {
@@ -256,9 +266,11 @@
   }));
   $('sfFile').addEventListener('change', async () => {
     const f = $('sfFile').files[0], k = sfFor; $('sfFile').value = ''; if (!f) return;
-    const el = $(k === 'ex' ? 'sfExInfo' : 'sfDeInfo'); el.innerHTML = '<span class="spin"></span>Reading ' + esc(f.name) + (/\.dwg$/i.test(f.name) ? ' (the DWG reader loads the first time, about 2 MB)' : '') + '…';
+    const el = $(k === 'ex' ? 'sfExInfo' : 'sfDeInfo'); el.innerHTML = '<span class="spin"></span>Reading ' + esc(f.name) + (/\.dwg$/i.test(f.name) ? ' (the DWG readers load the first time, a few MB)' : '') + '…';
     try {
-      const r = await SU.read(f.name, new Uint8Array(await f.arrayBuffer())), S0 = pickName(r.surfaces, k), first = !hasSurf();
+      // a DWG from Civil 3D: its surfaces are listed to choose from (the one whose name looks like the existing or the design ground ticked)
+      const c3d = async bytes => { const B = await dwgKit(); if (!B) return null; const nameRe = l => Math.max(0, l.indexOf(pickName(l, k))); return B.chooseSurfaces(bytes, f.name, { ownFaces: true, pre: nameRe }); };
+      const r = await SU.read(f.name, new Uint8Array(await f.arrayBuffer()), /\.dwg$/i.test(f.name) ? { c3d } : null), S0 = pickName(r.surfaces, k), first = !hasSurf();
       SF[k] = S0; P.sf = P.sf || {}; P.sf[k] = { name: S0.name, file: f.name, n: S0.n, from: S0.from, note: r.note, others: r.surfaces.filter(q => q !== S0).map(q => q.name).join(', ') };
       if (first) {   // on MGA? the zone from where the map is
         // the zone: the line's, else the site's, else the map's if it is zoomed in on a place, else 56 (South East Queensland); the outline on the map shows if it is right

@@ -80,6 +80,12 @@ fetched and run in the browser only when a DWG is opened, to convert it to DXF
 GNU General Public License v3 (https://www.gnu.org/licenses/gpl-3.0.html). The source is at the addresses above. The same build is in
 Crosscut. tests/fixtures/libredwg-entities-3d.dwg is from LibreDWG's test data (test/test-data/2000/entities-3d.dwg), GPL v3.
 
+ACADRUST (https://github.com/hakanaktt/acadrust), as WebAssembly in ../shared/vendor/dwgkit/, fetched and run in the browser only when a DWG
+is opened, to read Civil 3D surfaces from it
+
+Mozilla Public License 2.0 (https://mozilla.org/MPL/2.0/). The source is at the address above (commit 48df4368); the wrapper built round it
+is in the dwg-writer skill. The same build writes the DWG exports of Groundwork, Sandpit, Pitboss, Griddy and Crosscut.
+
 DATA AND MAPS
 
 - Queensland digital elevation model (LiDAR), through the State's DEM_TimeSeries_AllUsers image service: (c) State of Queensland, CC BY 4.0.

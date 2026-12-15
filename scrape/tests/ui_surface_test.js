@@ -79,6 +79,7 @@ const pick = async (page, k, file) => { const [fc] = await Promise.all([page.wai
   await pick(page, 'de', { name: 'entities-3d.dwg', mimeType: 'application/acad', buffer: fs.readFileSync(path.join(__dirname, 'fixtures', 'libredwg-entities-3d.dwg')) });
   await page.waitForFunction(() => /triangles|Could not/.test(document.getElementById('sfDeInfo').innerText), null, { timeout: 30000 });
   ok(/2 triangles/.test(await page.$eval('#sfDeInfo', e => e.innerText)), 'a DWG read in the page: ' + (await page.$eval('#sfDeInfo', e => e.innerText)).slice(0, 80));
+  ok(await page.evaluate(() => !!window.DwgBridge && window.DwgBridge.hasEngine()), 'the Civil 3D reader was fetched from the shared folder first (this drawing has no Civil 3D surface, so its 3D faces were read)');
   // clear both, then a points file on local coordinates, the line drawn on its plan
   await page.click('[data-sfclear="de"]'); await page.click('[data-sfclear="ex"]'); await page.click('#clearLine'); await page.waitForTimeout(200);
   ok(await page.$eval('#planWrap', e => e.hidden), 'surfaces cleared: no plan');

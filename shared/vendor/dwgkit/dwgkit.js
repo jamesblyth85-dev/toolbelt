@@ -296,11 +296,11 @@
       const ov = d.createElement('div');
       ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Civil 3D surfaces');
       ov.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font:14px/1.4 "Arial Narrow",Arial,sans-serif';
-      const rows = list.map((s, i) => '<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-top:1px solid ' + line + ';cursor:pointer;color:' + fg + ';font:inherit;text-transform:none;letter-spacing:normal">' +
-        '<input type="' + (multi ? 'checkbox' : 'radio') + '" name="c3dsurf" value="' + i + '"' + (i === (pre > 0 && pre < list.length ? pre : 0) ? ' checked' : '') + ' style="margin-top:3px">' +
+      const rows = list.map((s, i) => '<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-top:1px solid ' + line + ';cursor:pointer;color:' + fg + ';font:inherit;text-transform:none;letter-spacing:normal;flex-direction:row;flex-wrap:nowrap;margin:0;width:auto">' +
+        '<input type="' + (multi ? 'checkbox' : 'radio') + '" name="c3dsurf" value="' + i + '"' + (i === (pre > 0 && pre < list.length ? pre : 0) ? ' checked' : '') + ' style="margin:3px 0 0 0;flex:0 0 auto;width:auto;height:auto;display:inline-block">' +
         '<span><b>' + esc(s.name || '(unnamed)') + '</b><br><span style="opacity:.75">' + s.triangles.toLocaleString() + ' triangles' +
         (s.min ? ', levels ' + s.min[2].toFixed(2) + ' to ' + s.max[2].toFixed(2) + ', ' + Math.round(s.area2d).toLocaleString() + ' m² in plan' : '') + '</span></span></label>').join('') +
-        (own ? '<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-top:1px solid ' + line + ';cursor:pointer;color:' + fg + ';font:inherit;text-transform:none;letter-spacing:normal"><input type="radio" name="c3dsurf" value="faces" style="margin-top:3px">' +
+        (own ? '<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-top:1px solid ' + line + ';cursor:pointer;color:' + fg + ';font:inherit;text-transform:none;letter-spacing:normal;flex-direction:row;flex-wrap:nowrap;margin:0;width:auto"><input type="radio" name="c3dsurf" value="faces" style="margin:3px 0 0 0;flex:0 0 auto;width:auto;height:auto;display:inline-block">' +
           '<span><b>The 3D faces drawn in the file</b><br><span style="opacity:.75">' + own.toLocaleString() + ' 3D faces, not a Civil 3D surface</span></span></label>' : '');
       ov.innerHTML = '<div style="background:' + bg + ';color:' + fg + ';border:1px solid ' + line + ';border-radius:8px;width:min(520px,92vw);max-height:84vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.5)">' +
         '<div style="padding:14px 16px 10px"><div style="font-size:16px;font-weight:700">Civil 3D surfaces in this drawing</div>' +
@@ -309,6 +309,7 @@
         '<div style="display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid ' + line + '">' +
         '<button type="button" data-a="x" style="padding:7px 14px;border-radius:5px;border:1px solid ' + line + ';background:transparent;color:' + fg + ';cursor:pointer;font:inherit">Cancel</button>' +
         '<button type="button" data-a="ok" style="padding:7px 14px;border-radius:5px;border:1px solid ' + acc + ';background:' + acc + ';color:#fff;cursor:pointer;font:inherit;font-weight:700">Bring in</button></div></div>';
+      ov.querySelectorAll('div,span,b,label').forEach(e => e.style.setProperty('color', fg, 'important'));   // (a page's own rule for b or label would otherwise win)
       const done = val => { d.removeEventListener('keydown', onKey, true); ov.remove(); resolve(val); };
       const chosen = () => { const c = Array.from(ov.querySelectorAll('input[name=c3dsurf]:checked')).map(e => e.value); return c.indexOf('faces') >= 0 ? 'faces' : c.map(Number); };
       const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } else if (e.key === 'Enter') { e.stopPropagation(); const c = chosen(); if (c.length) done(c); } };

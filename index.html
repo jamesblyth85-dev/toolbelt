@@ -36,9 +36,15 @@
   /* tool cards: three to a row (two on a narrower screen, one on a phone), every card the same width and height */
   /* two groups: the main tools (Groundwork, Crosscut) and the work-in-progress tools. Four cards to a row on a desktop,
      on an 8-column grid so a short row sits in the middle; two to a row on a narrower screen, one on a phone */
-  .group { margin:0 0 14px; }
-  .glabel { margin:0 0 7px 2px; font-family:var(--narrow); font-size:12.5px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--mute); display:flex; align-items:center; gap:8px; }
-  .wipchip { color:#c8102e; border:1.5px solid #c8102e; border-radius:4px; padding:0 5px; line-height:1.45; font-size:11px; letter-spacing:.1em; }
+  .group { margin:0 0 26px; padding:12px 14px 16px; border-radius:10px; }
+  .g-main { background:#e6e1d9; border:2px solid #000; }
+  .g-wip  { background:#f8dfe0; border:2px dashed #c8102e; }
+  .ghead { display:flex; align-items:center; flex-wrap:wrap; gap:6px 14px; margin:0 0 12px; }
+  .glabel { margin:0; padding:5px 14px 6px; border-radius:6px; color:#fff; font-family:var(--head); font-size:21px; font-weight:700; line-height:1.1; letter-spacing:.07em; text-transform:uppercase; }
+  .g-main .glabel { background:#000; }
+  .g-wip  .glabel { background:#c8102e; }
+  .gdesc { margin:0; font-size:15px; font-weight:700; color:#222; }
+  .g-wip .gdesc { color:#8a0b20; }
   .tools { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:12px; margin:0; }
   .tools .tool { grid-column:span 2; }
   .g-main .tool:first-child { grid-column:3 / span 2; }
@@ -53,7 +59,7 @@
   .stamp span { display:block; margin-top:3px; font-size:12px; font-weight:700; letter-spacing:.2em; text-transform:uppercase; }
 
   /* the note under all the tools */
-  .warn { margin:0 0 12px; display:flex; gap:12px; align-items:flex-start; padding:11px 16px; background:#fff4f4; border:2px solid #c8102e; border-radius:6px; color:#5c0a14; font-size:14.5px; line-height:1.4; }
+  .warn { margin:0 0 18px; display:flex; gap:12px; align-items:flex-start; padding:11px 16px; background:#fff4f4; border:2px solid #c8102e; border-radius:6px; color:#5c0a14; font-size:14.5px; line-height:1.4; }
   .warn svg { width:24px; height:24px; flex:none; color:#c8102e; margin-top:1px; }
   .warn p { margin:0; }
   .warn b { color:#c8102e; text-transform:uppercase; letter-spacing:.05em; margin-right:4px; }
@@ -189,8 +195,13 @@
 </header>
 
 <main>
+  <div class="warn" role="note">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.3"/></svg>
+    <p><b>Not for engineering design.</b> None of these tools have been verified or properly checked. Their outputs must not be used for engineering design, for construction, or to support any approval or decision. Use them only to explore ideas, and do the real design with proper, checked methods and verified data.</p>
+  </div>
+
   <section class="group g-main" aria-labelledby="gMain">
-    <h2 class="glabel" id="gMain">Main tools</h2>
+    <div class="ghead"><h2 class="glabel" id="gMain">Main tools</h2><p class="gdesc">Groundwork and Crosscut, the most developed tools</p></div>
     <div class="tools">
     <article class="tool t-groundwork">
       <div class="thead">
@@ -232,7 +243,7 @@
   </section>
 
   <section class="group g-wip" aria-labelledby="gWip">
-    <h2 class="glabel" id="gWip">Work in progress <span class="wipchip">WIP</span></h2>
+    <div class="ghead"><h2 class="glabel" id="gWip">Work in progress</h2><p class="gdesc">Still being built: expect gaps, errors and changes</p></div>
     <div class="tools">
     <article class="tool wip t-sandpit">
       <div class="thead">
@@ -362,11 +373,6 @@
     </article>
     </div>
   </section>
-
-  <div class="warn" role="note">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.3"/></svg>
-    <p><b>Not for engineering design.</b> None of these tools have been verified or properly checked. Their outputs must not be used for engineering design, for construction, or to support any approval or decision. Use them only to explore ideas, and do the real design with proper, checked methods and verified data.</p>
-  </div>
 
   <div class="about">
     <div>

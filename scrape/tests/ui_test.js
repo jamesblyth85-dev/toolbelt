@@ -27,7 +27,7 @@ function route(u, log) {
   const P = await page.evaluate(() => JSON.parse(JSON.stringify(window.__scrape.P)));
   ok(Math.abs(P.ground.len - L) < 0.01 && Math.abs(P.ground.pts[P.ground.pts.length - 1].ch - L) < 0.01, 'the ground runs the length of the line (' + L.toFixed(2) + ' m)');
   ok(P.ground.pts.every(q => Math.abs(q.rl - ground(q.ch)) < 0.01 || Math.abs(q.ch - 5) < 0.3), 'the levels sit on the ground at their chainages');
-  ok(Math.abs(P.bnd - Lb) < 0.02 && P.ground.lot === '12RP34567', 'the boundary where the line enters the lot: ch ' + P.bnd + ' (' + Lb.toFixed(2) + ')');
+  ok(Math.abs(P.bnd - Lb) < 0.02 && P.cad.lot === '12RP34567', 'the boundary where the line enters the lot: ch ' + P.bnd + ' (' + Lb.toFixed(2) + ')');
   ok(await page.$eval('#bnd', e => +e.value) === P.bnd, 'and in the boundary box');
   ok(await page.$$eval('.leaflet-overlay-pane path', a => a.length) >= 2, 'the line and the lot on the map');
   // start from the ground: three points, the boundary between
@@ -66,15 +66,15 @@ function route(u, log) {
   await page.selectOption('#rule', 'asDom'); await page.waitForTimeout(300);
   ok(await page.evaluate(() => window.__scrape.P.vehKey) === 'B85' && await page.$eval('#veh', e => e.value) === 'B85', 'AS domestic: the B85 car');
   await page.fill('[data-r="summit"]', '20'); await page.waitForTimeout(300); ok(await page.$eval('#rule', e => e.value) === 'custom', 'a changed limit: custom rules');
-  await page.selectOption('#veh', 'custom'); ok(await page.$eval('#vehBox', e => !e.hidden), 'a custom car shows its sizes');
-  await page.fill('[data-v="c"]', '150'); await page.waitForTimeout(300); ok(Math.abs(await page.evaluate(() => window.__scrape.P.veh.c) - 0.15) < 1e-9, '150 mm under the body');
+  await page.click('#vehDims summary'); await page.fill('[data-v="c"]', '150'); await page.waitForTimeout(300);
+  ok(Math.abs(await page.evaluate(() => window.__scrape.P.veh.c) - 0.15) < 1e-9 && await page.$eval('#veh', e => e.value) === 'custom', '150 mm under the body: a custom vehicle');
   // CSV
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#csv')]); const csv = fs.readFileSync(await dl.path(), 'utf8');
   ok(/Chainage \(m\),Design RL \(m\)/.test(csv) && csv.split('\n').length > 10, 'CSV with the points');
   // save and open
   await page.fill('#pName', 'Test drive');
   const [sv] = await Promise.all([page.waitForEvent('download'), page.click('#save')]); const js = JSON.parse(fs.readFileSync(await sv.path(), 'utf8'));
-  ok(js.tool === 'Scrape' && js.P.name === 'Test drive' && js.P.ground.lot === '12RP34567', 'saved with the ground and lot');
+  ok(js.tool === 'Scrape' && js.P.name === 'Test drive' && js.P.cad.lot === '12RP34567' && js.P.ground.from === 'LiDAR', 'saved with the ground and lot');
   await page.evaluate(() => { localStorage.clear(); }); await page.reload(); await page.waitForFunction(() => window.__scrape);
   await page.setInputFiles('#openFile', { name: 't.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(js)) }); await page.waitForTimeout(500);
   ok(await page.$eval('#pName', e => e.value) === 'Test drive' && await page.evaluate(() => window.__scrape.P.pts.length) === 4 && /State LiDAR/.test(await page.$eval('#groundInfo', e => e.innerText)), 'opened again');

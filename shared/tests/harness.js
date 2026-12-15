@@ -9,6 +9,7 @@ async function open(tool, opt) {
   page.on('pageerror', e => errs.push(String(e).slice(0, 400))); page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errs.push('console: ' + m.text().slice(0, 300)); });
   await page.route(u => !/^(file|blob|data|about):/.test(u.protocol), async r => {
     const u = new URL(r.request().url()), cors = { 'Access-Control-Allow-Origin': '*' };
+    if (opt.http && r.request().url().startsWith(opt.http)) return r.continue();   // the page itself, served over http (for what file:// can't fetch)
     if (opt.route) { const ans = await opt.route(u, log); if (ans === 'abort') return r.abort(); if (ans) return r.fulfill(Object.assign({ status: 200, headers: cors, contentType: 'application/json' }, ans)); }
     if (u.hostname === 'arr-ifd.jamesblyth85.workers.dev') { if (/^\/tp\//.test(u.pathname)) { log.tp = (log.tp || 0) + 1; if (opt.relayDown || opt.tpDown) return r.abort(); return r.fulfill({ status: 200, headers: cors, contentType: 'application/zip', body: TPZ }); } log.relay++; log.q = u.search; if (opt.relayDown) return r.abort(); return r.fulfill({ status: 200, headers: Object.assign({ 'X-Relay': 'arr-ifd/3' }, cors), contentType: 'text/plain', body: FX }); }
     if (/png|tile|export/.test(u.pathname) || u.hostname.includes('tile')) return r.fulfill({ status: 200, headers: cors, contentType: 'image/png', body: PNG });
@@ -16,7 +17,7 @@ async function open(tool, opt) {
     return r.abort();
   });
   if (!opt.locked) await page.addInitScript(k => { try { sessionStorage.setItem(k, '1'); localStorage.clear(); } catch (e) {} }, tool + '.open');
-  await page.goto('file://' + path.join(__dirname, '..', '..', tool, 'index.html') + (opt.query || ''));
+  await page.goto((opt.http ? opt.http + tool + '/index.html' : 'file://' + path.join(__dirname, '..', '..', tool, 'index.html')) + (opt.query || ''));
   await page.waitForFunction(() => window.Site && document.querySelector('.leaflet-container'));
   return { browser, page, errs, log };
 }

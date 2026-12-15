@@ -2,7 +2,8 @@
    python3 shared/build.py rationale <iteration>
    python3 shared/build.py holdback <iteration>
    python3 shared/build.py scrape <iteration>
-   A tool's src/side.html, if it has one, replaces the shared side panel; its src/profile.js goes in as __PROFILE__. Shared scripts go in where the page asks."""
+   A tool's src/side.html, if it has one, replaces the shared side panel; its other src/*.js go in as __NAME__ (profile.js as __PROFILE__).
+   Shared scripts go in where the page asks."""
 import pathlib, sys, urllib.parse
 
 SH = pathlib.Path(__file__).resolve().parent
@@ -23,8 +24,10 @@ read = lambda p: pathlib.Path(p).read_text(encoding='utf-8')
 mark = TILE.format(MARKS[TOOL])
 mark_uri = urllib.parse.quote(mark.replace(' aria-hidden="true"', ' xmlns="http://www.w3.org/2000/svg"'), safe='')
 scripts = {'__CORE__': read(SH / 'ifd-core.js'), '__HYDRO__': read(SH / 'hydro.js'), '__SITE__': read(SH / 'site.js'), '__TC__': read(SH / 'tc.js'), '__APP__': read(T / 'src' / 'app.js').replace('__ITER__', ITER)}
-if (T / 'src' / 'profile.js').exists():
-    scripts['__PROFILE__'] = read(T / 'src' / 'profile.js')
+for f in sorted((T / 'src').glob('*.js')):   # a tool's own scripts: src/profile.js goes in as __PROFILE__, src/surface.js as __SURFACE__
+    if f.name != 'app.js':
+        scripts['__' + f.stem.upper() + '__'] = read(f)
+scripts['__DELAUNATOR__'] = read(SH / 'vendor' / 'delaunator.min.js')   # Delaunator 5 (ISC), for pages that triangulate points
 for k, v in scripts.items():
     assert '</script' not in v, k + ' holds </script'
 page = read(T / 'src' / (TOOL + '.html'))
@@ -35,7 +38,7 @@ for k, v in (('__KEY__', TOOL + '.open'), ('__GATE__', GATE), ('__ITER__', ITER)
     page = page.replace(k, v)
 # the scripts last, so nothing in them is taken for a placeholder
 for k, v in [('__LEAFLET_CSS__', read(SH / 'vendor' / 'leaflet.css')), ('__LEAFLET_JS__', read(SH / 'vendor' / 'leaflet.js'))] + list(scripts.items()):
-    assert page.count(k) <= 1 and (page.count(k) == 1 or k in ('__HYDRO__', '__TC__', '__PROFILE__')), k
+    assert page.count(k) <= 1 and (page.count(k) == 1 or k not in ('__CORE__', '__SITE__', '__APP__', '__LEAFLET_CSS__', '__LEAFLET_JS__')), k
     page = page.replace(k, v)
 assert '__' + 'MARK' not in page
 (T / 'index.html').write_text(page, encoding='utf-8')
